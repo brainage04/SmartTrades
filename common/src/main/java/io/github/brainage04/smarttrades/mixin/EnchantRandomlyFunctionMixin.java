@@ -48,6 +48,6 @@ public abstract class EnchantRandomlyFunctionMixin {
         if (!context.hasParameter(LootContextParams.ADDITIONAL_COST_COMPONENT_ALLOWED)) {
             return level;
         }
-        return SmartTrades.maxTradeLevel(stack, context.getLevel(), level, maxInclusive);
+        return SmartTrades.maxTradeLevel(stack, level, maxInclusive);
     }
 }

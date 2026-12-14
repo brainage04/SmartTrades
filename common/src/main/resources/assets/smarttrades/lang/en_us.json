@@ -1,8 +1,4 @@
 {
-	"gamerule.smarttrades.max_enchanted_book_trades": "Maximum enchanted-book trades",
-	"gamerule.smarttrades.max_enchanted_book_trades.description": "New villager book trades use each enchantment's maximum level.",
-	"gamerule.smarttrades.max_enchanted_item_trades": "Maximum enchanted-item trades",
-	"gamerule.smarttrades.max_enchanted_item_trades.description": "New villager item trades use each enchantment's maximum level.",
 	"smarttrades.button.reroll": "Reroll trades",
 	"smarttrades.button.filter": "Toggle filter",
 	"smarttrades.reroll.open_screen": "Open a villager trading screen before using this reroll command.",

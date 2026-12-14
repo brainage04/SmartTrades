@@ -3,5 +3,5 @@
   "structure": "minecraftmodconventions:empty",
   "max_ticks": 40,
   "type": "minecraft:function",
-  "function": "smarttrades:registered_gamerules_control_only_new_offers"
+  "function": "smarttrades:config_settings_control_only_new_offers"
 }

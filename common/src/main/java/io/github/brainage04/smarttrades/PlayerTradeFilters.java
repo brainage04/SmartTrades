@@ -1,73 +1,71 @@
 package io.github.brainage04.smarttrades;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.brainage04.brainagelib.storage.JsonFile;
+import io.github.brainage04.brainagelib.storage.WorldPlayerStore;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
 
-public final class PlayerTradeFilters extends SavedData {
-    private static final Codec<PlayerTradeFilters> CODEC =
-            RecordCodecBuilder.create(
-                    instance ->
-                            instance.group(
-                                            Codec.unboundedMap(
-                                                            UUIDUtil.STRING_CODEC,
-                                                            TradeFilter.CODEC.listOf())
-                                                    .optionalFieldOf("filters", Map.of())
-                                                    .forGetter(PlayerTradeFilters::snapshot))
-                                    .apply(instance, PlayerTradeFilters::new));
+/**
+ * Every player's trade filters, stored in {@code smarttrades-players.json} in the config
+ * directory. A file that fails to load is kept unchanged; filter changes then apply for the session
+ * only.
+ */
+public final class PlayerTradeFilters {
+    public static final String FILE_NAME = "smarttrades-players.json";
 
-    // No vanilla datafixer applies to mod data. Both loaders skip datafixing for a null type:
-    // Fabric
-    // API's fabric-object-builder-api-v1 SavedDataStorageMixin.handleNullDataFixType and NeoForge's
-    // SavedDataType/SavedDataStorage patches (26.3.0.99).
-    public static final SavedDataType<PlayerTradeFilters> TYPE =
-            new SavedDataType<>(
-                    SmartTrades.of("player_trade_filters"), PlayerTradeFilters::new, CODEC, null);
+    private static final PlayerTradeFilters SHARED = new PlayerTradeFilters();
 
-    private final Map<UUID, List<TradeFilter>> filters = new HashMap<>();
+    private final WorldPlayerStore<PlayerFilters> store =
+            WorldPlayerStore.builder(FILE_NAME, PlayerFilters.class, PlayerFilters::new)
+                    .normalizer(PlayerFilters::normalize)
+                    .description("SmartTrades player filters")
+                    .logger(SmartTrades.LOGGER)
+                    .build();
 
     public PlayerTradeFilters() {}
 
-    private PlayerTradeFilters(final Map<UUID, List<TradeFilter>> filters) {
-        filters.forEach((player, entries) -> this.filters.put(player, unique(entries)));
+    public static PlayerTradeFilters shared() {
+        return SHARED;
     }
 
-    public static PlayerTradeFilters get(final MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    public JsonFile.LoadResult<?> load(final Path file) {
+        return this.store.load(file);
+    }
+
+    public void close() {
+        this.store.close();
     }
 
     public List<TradeFilter> get(final ServerPlayer player) {
         return this.get(player.getUUID());
     }
 
-    List<TradeFilter> get(final UUID player) {
-        return List.copyOf(this.filters.getOrDefault(player, List.of()));
+    synchronized List<TradeFilter> get(final UUID player) {
+        return this.store.get(player).filters().stream()
+                .map(StoredFilter::toFilter)
+                .flatMap(Optional::stream)
+                .toList();
     }
 
     public boolean add(final ServerPlayer player, final TradeFilter filter) {
         return this.add(player.getUUID(), filter);
     }
 
-    boolean add(final UUID player, final TradeFilter filter) {
-        final List<TradeFilter> playerFilters =
-                this.filters.computeIfAbsent(player, ignored -> new ArrayList<>());
-        if (playerFilters.contains(filter)) {
+    synchronized boolean add(final UUID player, final TradeFilter filter) {
+        final StoredFilter stored = StoredFilter.of(filter);
+        final PlayerFilters filters = this.store.getOrCreate(player);
+        if (filters.filters.contains(stored)) {
             return false;
         }
-        playerFilters.add(filter);
-        this.setDirty();
+        filters.filters.add(stored);
+        this.store.save();
         return true;
     }
 
@@ -75,19 +73,16 @@ public final class PlayerTradeFilters extends SavedData {
         return this.remove(player.getUUID(), filter);
     }
 
-    boolean remove(final UUID player, final TradeFilter filter) {
-        final List<TradeFilter> playerFilters = this.filters.get(player);
-        if (playerFilters == null || !playerFilters.remove(filter)) {
+    synchronized boolean remove(final UUID player, final TradeFilter filter) {
+        final PlayerFilters filters = this.store.get(player);
+        if (!filters.filters.remove(StoredFilter.of(filter))) {
             return false;
         }
-        if (playerFilters.isEmpty()) {
-            this.filters.remove(player);
-        }
-        this.setDirty();
+        this.store.save();
         return true;
     }
 
-    public boolean toggle(final ServerPlayer player, final TradeFilter filter) {
+    public synchronized boolean toggle(final ServerPlayer player, final TradeFilter filter) {
         return this.remove(player, filter) ? false : this.add(player, filter);
     }
 
@@ -95,11 +90,13 @@ public final class PlayerTradeFilters extends SavedData {
         return this.clear(player.getUUID());
     }
 
-    boolean clear(final UUID player) {
-        if (this.filters.remove(player) == null) {
+    synchronized boolean clear(final UUID player) {
+        final PlayerFilters filters = this.store.get(player);
+        if (filters.filters.isEmpty()) {
             return false;
         }
-        this.setDirty();
+        filters.filters.clear();
+        this.store.save();
         return true;
     }
 
@@ -109,7 +106,7 @@ public final class PlayerTradeFilters extends SavedData {
     }
 
     Optional<TradeFilter> protectedBy(final UUID player, final MerchantOffers offers) {
-        for (TradeFilter filter : this.get(player)) {
+        for (final TradeFilter filter : this.get(player)) {
             if (offers.stream().anyMatch(offer -> filter.matches(offer.getResult()))) {
                 return Optional.of(filter);
             }
@@ -117,13 +114,48 @@ public final class PlayerTradeFilters extends SavedData {
         return Optional.empty();
     }
 
-    private Map<UUID, List<TradeFilter>> snapshot() {
-        final Map<UUID, List<TradeFilter>> copy = new HashMap<>();
-        this.filters.forEach((player, entries) -> copy.put(player, List.copyOf(entries)));
-        return Map.copyOf(copy);
+    /** One player's stored entry; Gson fills it in, so every field can arrive as null. */
+    static final class PlayerFilters {
+        private List<StoredFilter> filters = new ArrayList<>();
+
+        List<StoredFilter> filters() {
+            return this.filters;
+        }
+
+        void normalize() {
+            if (this.filters == null) {
+                this.filters = new ArrayList<>();
+                return;
+            }
+            final LinkedHashSet<StoredFilter> valid = new LinkedHashSet<>();
+            for (final StoredFilter filter : this.filters) {
+                if (filter != null && filter.toFilter().isPresent()) {
+                    valid.add(filter);
+                }
+            }
+            this.filters = new ArrayList<>(valid);
+        }
     }
 
-    private static List<TradeFilter> unique(final List<TradeFilter> entries) {
-        return new ArrayList<>(new LinkedHashSet<>(entries));
+    record StoredFilter(String item, String enchantment) {
+        static StoredFilter of(final TradeFilter filter) {
+            return new StoredFilter(
+                    filter.item().toString(),
+                    filter.enchantment().map(Identifier::toString).orElse(null));
+        }
+
+        Optional<TradeFilter> toFilter() {
+            final Identifier itemId = this.item == null ? null : Identifier.tryParse(this.item);
+            if (itemId == null) {
+                return Optional.empty();
+            }
+            if (this.enchantment == null) {
+                return Optional.of(new TradeFilter(itemId, Optional.empty()));
+            }
+            final Identifier enchantmentId = Identifier.tryParse(this.enchantment);
+            return enchantmentId == null
+                    ? Optional.empty()
+                    : Optional.of(new TradeFilter(itemId, Optional.of(enchantmentId)));
+        }
     }
 }

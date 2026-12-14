@@ -6,17 +6,11 @@ import io.github.brainage04.smarttrades.TradeRerollService;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
-import net.minecraft.world.level.gamerules.GameRuleCategory;
 
 public final class SmartTradesFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        SmartTrades.initialize(
-                rule ->
-                        GameRuleBuilder.forBoolean(rule.defaultValue())
-                                .category(GameRuleCategory.MISC)
-                                .buildAndRegister(SmartTrades.of(rule.name())));
+        SmartTrades.initialize(FabricSmartTradesPlatform.INSTANCE);
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess, environment) ->
                         SmartTradesCommands.register(dispatcher));

@@ -1,6 +1,7 @@
 package io.github.brainage04.smarttrades;
 
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,8 +42,8 @@ public final class SmartTradesShowcase {
 
     public static void stage(final MinecraftServer server) {
         final ServerLevel level = server.overworld();
-        server.getGameRules().set(SmartTrades.maxEnchantedBookTrades, true, server);
-        server.getGameRules().set(SmartTrades.maxEnchantedItemTrades, true, server);
+        SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
+        SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
         final ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         player.teleportTo(level, 2.5, -60.0, 4.0, Set.of(), 180.0F, 0.0F, false);
 
@@ -90,7 +91,7 @@ public final class SmartTradesShowcase {
         final ServerLevel level = server.overworld();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.closeContainer();
-            PlayerTradeFilters.get(server).clear(player);
+            PlayerTradeFilters.shared().clear(player);
         }
         if (librarianId != null) {
             final Entity librarian = level.getEntity(librarianId);

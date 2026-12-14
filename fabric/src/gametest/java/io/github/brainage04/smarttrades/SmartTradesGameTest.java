@@ -10,8 +10,8 @@ public final class SmartTradesGameTest {
     }
 
     @GameTest
-    public void gamerulesIndependentlyControlBookAndItemTradeOutputs(final GameTestHelper helper) {
-        SmartTradesGameTests.gamerulesIndependentlyControlBookAndItemTradeOutputs(helper);
+    public void settingsIndependentlyControlBookAndItemTradeOutputs(final GameTestHelper helper) {
+        SmartTradesGameTests.settingsIndependentlyControlBookAndItemTradeOutputs(helper);
     }
 
     @GameTest
@@ -45,8 +45,8 @@ public final class SmartTradesGameTest {
     }
 
     @GameTest
-    public void registeredGamerulesControlOnlyNewOffers(final GameTestHelper helper) {
-        SmartTradesGameTests.registeredGamerulesControlOnlyNewOffers(helper);
+    public void configSettingsControlOnlyNewOffers(final GameTestHelper helper) {
+        SmartTradesGameTests.configSettingsControlOnlyNewOffers(helper);
     }
 
     @GameTest
@@ -90,7 +90,7 @@ public final class SmartTradesGameTest {
     }
 
     @GameTest
-    public void savedFiltersSkipVanillaDataFixers(final GameTestHelper helper) {
-        SmartTradesGameTests.savedFiltersSkipVanillaDataFixers(helper);
+    public void configCommandsChangeSaveAndReloadSettings(final GameTestHelper helper) {
+        SmartTradesGameTests.configCommandsChangeSaveAndReloadSettings(helper);
     }
 }

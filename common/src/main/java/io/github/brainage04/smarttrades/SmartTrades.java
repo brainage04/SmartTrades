@@ -1,5 +1,10 @@
 package io.github.brainage04.smarttrades;
 
+import io.github.brainage04.brainagelib.help.ServerModHelpEntry;
+import io.github.brainage04.brainagelib.help.ServerModHelpRegistry;
+import io.github.brainage04.smarttrades.config.SmartTradesConfig;
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import io.github.brainage04.smarttrades.platform.ISmartTradesPlatform;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,7 +15,6 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +23,6 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraft.world.level.gamerules.GameRule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,15 +30,6 @@ public final class SmartTrades {
     public static final String MOD_ID = "smarttrades";
     public static final String MOD_NAME = "SmartTrades";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
-
-    public static final BooleanRule BOOK_TRADES_RULE =
-            new BooleanRule("max_enchanted_book_trades", true);
-    public static final BooleanRule ITEM_TRADES_RULE =
-            new BooleanRule("max_enchanted_item_trades", true);
-    public static final List<BooleanRule> GAME_RULES = List.of(BOOK_TRADES_RULE, ITEM_TRADES_RULE);
-
-    public static GameRule<Boolean> maxEnchantedBookTrades;
-    public static GameRule<Boolean> maxEnchantedItemTrades;
 
     public static final int REROLL_BUTTON_X = 5;
     public static final int FILTER_BUTTON_X = 105;
@@ -127,13 +121,23 @@ public final class SmartTrades {
                         .collect(Collectors.joining(", "));
     }
 
-    public static void initialize(final IGameRuleRegistrar gameRules) {
-        if (maxEnchantedBookTrades != null) {
-            return;
-        }
-
-        maxEnchantedBookTrades = gameRules.register(BOOK_TRADES_RULE);
-        maxEnchantedItemTrades = gameRules.register(ITEM_TRADES_RULE);
+    public static void initialize(final ISmartTradesPlatform platform) {
+        SmartTradesConfigManager.initialize(platform.configDirectory());
+        platform.registerServerStarted(
+                server ->
+                        PlayerTradeFilters.shared()
+                                .load(
+                                        platform.configDirectory()
+                                                .resolve(PlayerTradeFilters.FILE_NAME)));
+        platform.registerServerStopping(server -> PlayerTradeFilters.shared().close());
+        ServerModHelpRegistry.register(
+                new ServerModHelpEntry(
+                        MOD_ID,
+                        MOD_NAME,
+                        "Raises new villager enchantments to their maximum level, and rerolls"
+                                + " untraded villagers unless they offer a trade you protect.",
+                        "/smarttrades help",
+                        "/smarttrades config"));
         LOGGER.info("{} initialized.", MOD_NAME);
     }
 
@@ -172,33 +176,32 @@ public final class SmartTrades {
      * (EnchantRandomlyFunction.java:91-98). The roll happens while the trade's stack is still a
      * plain book, which EnchantRandomlyFunction turns into an enchanted book with stored
      * enchantments (EnchantRandomlyFunction.java:91-96, EnchantmentHelper.java:80-82), so both book
-     * items select the book rule.
+     * items select the book setting.
      */
     public static int maxTradeLevel(
-            final ItemStack stack,
-            final ServerLevel level,
-            final int rolledLevel,
-            final int maxLevel) {
-        final GameRule<Boolean> rule =
+            final ItemStack stack, final int rolledLevel, final int maxLevel) {
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final boolean maximize =
                 stack.is(Items.BOOK) || stack.is(Items.ENCHANTED_BOOK)
-                        ? maxEnchantedBookTrades
-                        : maxEnchantedItemTrades;
-        return level.getGameRules().get(rule) ? maxLevel : rolledLevel;
+                        ? config.maxEnchantedBookTrades()
+                        : config.maxEnchantedItemTrades();
+        return maximize ? maxLevel : rolledLevel;
     }
 
     public static void maximizeNewVillagerOffers(
-            final Villager villager, final ServerLevel level, final int firstOfferIndex) {
+            final Villager villager, final int firstOfferIndex) {
         final MerchantOffers offers = villager.getOffers();
         final ResourceKey<VillagerProfession> profession =
                 villager.getVillagerData().profession().unwrapKey().orElse(VillagerProfession.NONE);
         final int villagerLevel = villager.getVillagerData().level();
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
 
         for (int i = Math.max(0, firstOfferIndex); i < offers.size(); i++) {
             final TradeModification modification =
                     maximizeTradeOffer(
                             offers.get(i),
-                            level.getGameRules().get(maxEnchantedBookTrades),
-                            level.getGameRules().get(maxEnchantedItemTrades));
+                            config.maxEnchantedBookTrades(),
+                            config.maxEnchantedItemTrades());
             if (modification.modified() && LOGGER.isDebugEnabled()) {
                 LOGGER.debug(
                         buildTradeModificationLog(
@@ -213,12 +216,5 @@ public final class SmartTrades {
                 .filter(word -> !word.isEmpty())
                 .map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1))
                 .collect(Collectors.joining(" "));
-    }
-
-    public record BooleanRule(String name, boolean defaultValue) {}
-
-    @FunctionalInterface
-    public interface IGameRuleRegistrar {
-        GameRule<Boolean> register(BooleanRule rule);
     }
 }

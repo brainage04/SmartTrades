@@ -81,7 +81,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                                 final ServerPlayer player =
                                                         s.getPlayerList().getPlayers().getFirst();
                                                 serverState.set(
-                                                        !PlayerTradeFilters.get(s)
+                                                        !PlayerTradeFilters.shared()
                                                                 .get(player)
                                                                 .isEmpty());
                                             });
@@ -96,7 +96,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                     server.runOnServer(
                                             s ->
                                                     serverState.set(
-                                                            PlayerTradeFilters.get(s)
+                                                            PlayerTradeFilters.shared()
                                                                     .get(
                                                                             s.getPlayerList()
                                                                                     .getPlayers()

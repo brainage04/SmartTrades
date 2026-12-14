@@ -1,0 +1,101 @@
+package io.github.brainage04.smarttrades;
+
+import static net.minecraft.commands.Commands.literal;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import io.github.brainage04.brainagelib.feedback.ModFeedback;
+import io.github.brainage04.smarttrades.config.SmartTradesConfig;
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import io.github.brainage04.smarttrades.config.SmartTradesSetting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+
+final class SmartTradesConfigCommand {
+    private static final ModFeedback FEEDBACK = ModFeedback.create(SmartTrades.MOD_NAME);
+    private static final String STATUS = "status";
+
+    private SmartTradesConfigCommand() {}
+
+    static LiteralArgumentBuilder<CommandSourceStack> node() {
+        final LiteralArgumentBuilder<CommandSourceStack> config =
+                literal("config")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .executes(context -> showAll(context.getSource()))
+                        .then(literal(STATUS).executes(context -> showAll(context.getSource())))
+                        .then(literal("reload").executes(context -> reload(context.getSource())));
+        for (final SmartTradesSetting setting : SmartTradesSetting.values()) {
+            config.then(settingNode(setting));
+        }
+        return config;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> settingNode(
+            final SmartTradesSetting setting) {
+        return literal(setting.key())
+                .executes(context -> showOne(context.getSource(), setting))
+                .then(literal(STATUS).executes(context -> showOne(context.getSource(), setting)))
+                .then(
+                        literal("enable")
+                                .executes(context -> change(context.getSource(), setting, true)))
+                .then(
+                        literal("disable")
+                                .executes(context -> change(context.getSource(), setting, false)))
+                .then(
+                        literal("toggle")
+                                .executes(
+                                        context ->
+                                                change(
+                                                        context.getSource(),
+                                                        setting,
+                                                        !setting.get(
+                                                                SmartTradesConfigManager
+                                                                        .config()))));
+    }
+
+    private static int showAll(final CommandSourceStack source) {
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        for (final SmartTradesSetting setting : SmartTradesSetting.values()) {
+            FEEDBACK.neutral(source, "%s: %s", setting.key(), state(setting.get(config)));
+        }
+        return SmartTradesSetting.values().length;
+    }
+
+    private static int showOne(final CommandSourceStack source, final SmartTradesSetting setting) {
+        return FEEDBACK.neutral(
+                source,
+                "%s: %s",
+                setting.key(),
+                state(setting.get(SmartTradesConfigManager.config())));
+    }
+
+    private static int change(
+            final CommandSourceStack source,
+            final SmartTradesSetting setting,
+            final boolean enabled) {
+        setting.set(SmartTradesConfigManager.config(), enabled);
+        if (!SmartTradesConfigManager.save()) {
+            return FEEDBACK.failure(
+                    source,
+                    "%s is %s for this session, but %s could not be saved.",
+                    setting.key(),
+                    state(enabled),
+                    SmartTradesConfigManager.FILE_NAME);
+        }
+        return FEEDBACK.success(source, "%s is now %s.", true, setting.key(), state(enabled));
+    }
+
+    private static int reload(final CommandSourceStack source) {
+        if (!SmartTradesConfigManager.reload()) {
+            return FEEDBACK.failure(
+                    source,
+                    "Could not reload %s. The current settings were kept.",
+                    SmartTradesConfigManager.FILE_NAME);
+        }
+        FEEDBACK.success(source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
+        return showAll(source);
+    }
+
+    private static String state(final boolean enabled) {
+        return enabled ? "enabled" : "disabled";
+    }
+}

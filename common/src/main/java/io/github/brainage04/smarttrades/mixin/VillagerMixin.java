@@ -26,7 +26,7 @@ public abstract class VillagerMixin implements IVillagerTradeReroller {
     @Inject(method = "updateTrades", at = @At("TAIL"))
     private void updateTrades$tail(final ServerLevel level, final CallbackInfo ci) {
         SmartTrades.maximizeNewVillagerOffers(
-                (Villager) (Object) this, level, this.smarttrades$offerCountBeforeUpdate);
+                (Villager) (Object) this, this.smarttrades$offerCountBeforeUpdate);
     }
 
     @Override

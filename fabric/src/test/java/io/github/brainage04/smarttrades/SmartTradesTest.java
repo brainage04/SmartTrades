@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
-import io.github.brainage04.smarttrades.fabric.SmartTradesFabric;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,25 +17,18 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.gamerules.GameRules;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SmartTradesTest {
+    @TempDir Path directory;
+
     @BeforeAll
     static void bootstrapMinecraft() throws ClassNotFoundException {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        new SmartTradesFabric().onInitialize();
-    }
-
-    @Test
-    void registersCustomGameRulesWithEnabledDefaults() {
-        final GameRules rules = new GameRules(FeatureFlags.DEFAULT_FLAGS);
-        assertTrue(rules.get(SmartTrades.maxEnchantedBookTrades));
-        assertTrue(rules.get(SmartTrades.maxEnchantedItemTrades));
     }
 
     @Test
@@ -78,56 +71,71 @@ class SmartTradesTest {
     }
 
     @Test
-    void savedFiltersRoundTripWithoutSharingPlayerLists() {
+    void savedFiltersReloadWithoutSharingPlayerLists() {
+        final Path file = this.directory.resolve(PlayerTradeFilters.FILE_NAME);
         final PlayerTradeFilters filters = new PlayerTradeFilters();
+        filters.load(file);
         final UUID firstPlayer = new UUID(0, 1);
         final UUID secondPlayer = new UUID(0, 2);
         final TradeFilter books =
                 new TradeFilter(
-                        BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK), Optional.empty());
+                        BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK),
+                        Optional.of(SmartTrades.of("mending")));
         final TradeFilter swords =
                 new TradeFilter(
                         BuiltInRegistries.ITEM.getKey(Items.DIAMOND_SWORD), Optional.empty());
-        filters.add(firstPlayer, books);
-        filters.add(secondPlayer, swords);
+        assertTrue(filters.add(firstPlayer, books));
+        assertTrue(filters.add(secondPlayer, swords));
+        filters.close();
 
-        final var encoded =
-                PlayerTradeFilters.TYPE.codec().encodeStart(JsonOps.INSTANCE, filters).getOrThrow();
-        final PlayerTradeFilters restored =
-                PlayerTradeFilters.TYPE.codec().parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        final PlayerTradeFilters restored = new PlayerTradeFilters();
+        restored.load(file);
         assertEquals(List.of(books), restored.get(firstPlayer));
         assertEquals(List.of(swords), restored.get(secondPlayer));
         assertTrue(restored.clear(firstPlayer));
         assertFalse(restored.clear(firstPlayer));
         assertEquals(List.of(swords), restored.get(secondPlayer));
-        assertEquals(List.of(books), filters.get(firstPlayer));
     }
 
     @Test
-    void savedFiltersKeepValidPlayersWhenAnotherKeyIsMalformed() {
-        final PlayerTradeFilters filters = new PlayerTradeFilters();
+    void loadingDropsInvalidEntriesAndKeepsValidOnes() throws IOException {
+        final Path file = this.directory.resolve(PlayerTradeFilters.FILE_NAME);
         final UUID validPlayer = new UUID(0, 1);
+        Files.writeString(
+                file,
+                """
+                {"schemaVersion":1,"players":{
+                  "%s":{"filters":[
+                    {"item":"minecraft:enchanted_book"},
+                    {"item":"minecraft:enchanted_book"},
+                    {"item":"Not An Id"},
+                    {"enchantment":"minecraft:mending"},
+                    null]},
+                  "not-a-uuid":{"filters":[{"item":"minecraft:book"}]}}}
+                """
+                        .formatted(validPlayer));
+        final PlayerTradeFilters filters = new PlayerTradeFilters();
+        filters.load(file);
+        assertEquals(
+                List.of(
+                        new TradeFilter(
+                                BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK),
+                                Optional.empty())),
+                filters.get(validPlayer));
+    }
+
+    @Test
+    void unreadableFilterFileIsNotOverwritten() throws IOException {
+        final Path file = this.directory.resolve(PlayerTradeFilters.FILE_NAME);
+        Files.writeString(file, "{broken");
+        final PlayerTradeFilters filters = new PlayerTradeFilters();
+        filters.load(file);
+        final UUID player = new UUID(0, 1);
         final TradeFilter books =
                 new TradeFilter(
                         BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK), Optional.empty());
-        filters.add(validPlayer, books);
-        final JsonObject encoded =
-                PlayerTradeFilters.TYPE
-                        .codec()
-                        .encodeStart(JsonOps.INSTANCE, filters)
-                        .getOrThrow()
-                        .getAsJsonObject();
-        final JsonObject players = encoded.getAsJsonObject("filters");
-        players.add("not-a-uuid", players.get(validPlayer.toString()).deepCopy());
-
-        // SavedDataStorage.readSavedData keeps a partial parse result
-        // (SavedDataStorage.java:93-95).
-        final PlayerTradeFilters restored =
-                PlayerTradeFilters.TYPE
-                        .codec()
-                        .parse(JsonOps.INSTANCE, encoded)
-                        .resultOrPartial()
-                        .orElseThrow();
-        assertEquals(List.of(books), restored.get(validPlayer));
+        assertTrue(filters.add(player, books));
+        filters.close();
+        assertEquals("{broken", Files.readString(file));
     }
 }

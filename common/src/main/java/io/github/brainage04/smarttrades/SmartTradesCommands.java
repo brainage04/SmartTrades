@@ -3,6 +3,8 @@ package io.github.brainage04.smarttrades;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import io.github.brainage04.brainagelib.feedback.ModFeedback;
+import io.github.brainage04.brainagelib.help.HelpPage;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -28,6 +30,13 @@ public final class SmartTradesCommands {
     private static final String ITEM_ARGUMENT = "item";
     private static final String ENCHANTMENT_ARGUMENT = "enchantment";
 
+    private static final HelpPage HELP =
+            HelpPage.create(ModFeedback.create(SmartTrades.MOD_NAME), ROOT_LITERAL)
+                    .line("/smarttrades reroll – reroll the villager you are trading with")
+                    .line("/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
+                    .line("/smarttrades filter <list|clear> – show or clear your protected trades")
+                    .line("/smarttrades config – operator-only settings");
+
     private SmartTradesCommands() {}
 
     public static boolean isAvailable(
@@ -36,8 +45,10 @@ public final class SmartTradesCommands {
     }
 
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
+        HELP.register(dispatcher);
         dispatcher.register(
                 Commands.literal(ROOT_LITERAL)
+                        .then(SmartTradesConfigCommand.node())
                         .then(
                                 Commands.literal(REROLL_LITERAL)
                                         .executes(
@@ -144,7 +155,7 @@ public final class SmartTradesCommands {
         }
 
         final TradeFilter filter = new TradeFilter(item, enchantment);
-        final PlayerTradeFilters filters = PlayerTradeFilters.get(source.getServer());
+        final PlayerTradeFilters filters = PlayerTradeFilters.shared();
         return switch (mutation) {
             case ADD ->
                     changed(
@@ -201,7 +212,7 @@ public final class SmartTradesCommands {
     private static int list(final CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final List<TradeFilter> filters =
-                PlayerTradeFilters.get(source.getServer()).get(source.getPlayerOrException());
+                PlayerTradeFilters.shared().get(source.getPlayerOrException());
         if (filters.isEmpty()) {
             source.sendSuccess(
                     () ->
@@ -233,7 +244,7 @@ public final class SmartTradesCommands {
     private static int clear(final CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final ServerPlayer player = source.getPlayerOrException();
-        final boolean changed = PlayerTradeFilters.get(source.getServer()).clear(player);
+        final boolean changed = PlayerTradeFilters.shared().clear(player);
         source.sendSuccess(
                 () ->
                         Component.translatableWithFallback(

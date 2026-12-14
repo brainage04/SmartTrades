@@ -138,7 +138,7 @@ public final class TradeRerollService {
 
         final MerchantOffers offers = villager.getOffers();
         final Optional<TradeFilter> protectedBy =
-                PlayerTradeFilters.get(player.level().getServer()).protectedBy(player, offers);
+                PlayerTradeFilters.shared().protectedBy(player, offers);
         if (protectedBy.isPresent()) {
             if (announceDenial) {
                 player.sendSystemMessage(
