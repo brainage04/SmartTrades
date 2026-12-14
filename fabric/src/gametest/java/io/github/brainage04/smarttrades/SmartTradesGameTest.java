@@ -93,4 +93,9 @@ public final class SmartTradesGameTest {
     public void configCommandsChangeSaveAndReloadSettings(final GameTestHelper helper) {
         SmartTradesGameTests.configCommandsChangeSaveAndReloadSettings(helper);
     }
+
+    @GameTest
+    public void filtersPersistToTheConfigFileAndReload(final GameTestHelper helper) {
+        SmartTradesGameTests.filtersPersistToTheConfigFileAndReload(helper);
+    }
 }

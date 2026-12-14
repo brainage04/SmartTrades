@@ -8,6 +8,10 @@ import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -1070,6 +1074,66 @@ public final class SmartTradesGameTests {
             SmartTradesConfigManager.save();
         }
         helper.succeed();
+    }
+
+    public static void filtersPersistToTheConfigFileAndReload(final GameTestHelper helper) {
+        final PlayerTradeFilters filters = PlayerTradeFilters.shared();
+        final CommandSourceStack operator =
+                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+        final Path file = filters.file();
+        helper.assertTrue(file != null, "The server start must have loaded the filter file");
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player = fixture.player();
+            try {
+                filters.clear(player);
+                helper.assertTrue(
+                        command(player, "filter add minecraft:book") == 1, "Add must succeed");
+                final String saved = readFile(file);
+                helper.assertTrue(
+                        saved.contains(player.getUUID().toString())
+                                && saved.contains("minecraft:book"),
+                        "A new filter must be written to the config file: " + saved);
+
+                writeFile(
+                        file,
+                        "{\"schemaVersion\":1,\"players\":{\"%s\":{\"filters\":[{\"item\":\"minecraft:paper\"}]}}}"
+                                .formatted(player.getUUID()));
+                configCommand(helper, operator, "config reload");
+                helper.assertTrue(
+                        filters.get(player)
+                                .equals(List.of(TradeFilter.fromStack(new ItemStack(Items.PAPER)))),
+                        "Reload must apply a hand-edited filter file");
+
+                writeFile(file, "{broken");
+                configCommand(helper, operator, "config reload");
+                helper.assertTrue(
+                        filters.get(player).size() == 1,
+                        "A reload that fails must keep the filters in memory");
+                helper.assertTrue(
+                        readFile(file).equals("{broken"),
+                        "A file that failed to load must not be overwritten");
+            } finally {
+                writeFile(file, "{\"schemaVersion\":1,\"players\":{}}");
+                filters.reload();
+            }
+        }
+        helper.succeed();
+    }
+
+    private static String readFile(final Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static void writeFile(final Path file, final String content) {
+        try {
+            Files.writeString(file, content);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     private static void configCommand(

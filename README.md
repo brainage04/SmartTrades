@@ -27,18 +27,17 @@ SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that imp
 - `/smarttrades help` - shows the command summary
 - `/smarttrades reroll` - rerolls the villager in your open trading session
 - `/smarttrades filter <add|remove|toggle> <item> [enchantment]` - protects trade outputs, or removes or flips that filter
-- `/smarttrades filter list` - lists your protected trades
-- `/smarttrades filter clear` - clears your filters
+- `/smarttrades filter <list|clear>` - lists or clears your protected trades
 - `/smarttrades config [status]` - shows every setting (operators only)
 - `/smarttrades config <setting> [status]` - shows one setting (operators only)
 - `/smarttrades config <setting> <enable|disable|toggle>` - changes a setting and saves it (operators only)
-- `/smarttrades config reload` - reloads `smarttrades.json` without restarting (operators only)
+- `/smarttrades config reload` - reloads both config files (operators only)
 
 Listed in [BrainageLib's](https://github.com/brainage04/BrainageLib#commands) `/servermods` help and first-join notice.
 
 ## Config
 
-`config/smarttrades.json` holds the settings, both enabled by default. Edits apply with `/smarttrades config reload`.
+`config/smarttrades.json` holds the settings, both enabled by default. Edits apply with the reload command, which also reads the players file, and a file that fails to load keeps the current values.
 
 - **max_enchanted_book_trades**: stored enchantments on enchanted books are raised to their maximum level
 - **max_enchanted_item_trades**: regular enchantments on enchanted items are raised to their maximum level

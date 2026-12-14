@@ -22,12 +22,8 @@ public final class PlayerTradeFilters {
 
     private static final PlayerTradeFilters SHARED = new PlayerTradeFilters();
 
-    private final WorldPlayerStore<PlayerFilters> store =
-            WorldPlayerStore.builder(FILE_NAME, PlayerFilters.class, PlayerFilters::new)
-                    .normalizer(PlayerFilters::normalize)
-                    .description("SmartTrades player filters")
-                    .logger(SmartTrades.LOGGER)
-                    .build();
+    private WorldPlayerStore<PlayerFilters> store = newStore();
+    private Path file;
 
     public PlayerTradeFilters() {}
 
@@ -35,11 +31,45 @@ public final class PlayerTradeFilters {
         return SHARED;
     }
 
-    public JsonFile.LoadResult<?> load(final Path file) {
+    /** The result of changing a player's filters: whether anything changed, and whether it was saved. */
+    public record Change(boolean changed, boolean saved) {
+        private static final Change UNCHANGED = new Change(false, true);
+    }
+
+    private static WorldPlayerStore<PlayerFilters> newStore() {
+        return WorldPlayerStore.builder(FILE_NAME, PlayerFilters.class, PlayerFilters::new)
+                .normalizer(PlayerFilters::normalize)
+                .description("SmartTrades player filters")
+                .logger(SmartTrades.LOGGER)
+                .build();
+    }
+
+    public synchronized JsonFile.LoadResult<?> load(final Path file) {
+        this.file = file;
         return this.store.load(file);
     }
 
-    public void close() {
+    /**
+     * Reads the file again and replaces the filters in memory only when it loads, so a file that
+     * fails to load keeps the current filters.
+     */
+    public synchronized boolean reload() {
+        if (this.file == null) {
+            return false;
+        }
+        final WorldPlayerStore<PlayerFilters> candidate = newStore();
+        if (candidate.load(this.file) instanceof JsonFile.LoadResult.Loaded<?>) {
+            this.store = candidate;
+            return true;
+        }
+        return false;
+    }
+
+    synchronized Path file() {
+        return this.file;
+    }
+
+    public synchronized void close() {
         this.store.close();
     }
 
@@ -54,50 +84,43 @@ public final class PlayerTradeFilters {
                 .toList();
     }
 
-    public boolean add(final ServerPlayer player, final TradeFilter filter) {
+    public Change add(final ServerPlayer player, final TradeFilter filter) {
         return this.add(player.getUUID(), filter);
     }
 
-    synchronized boolean add(final UUID player, final TradeFilter filter) {
+    synchronized Change add(final UUID player, final TradeFilter filter) {
         final StoredFilter stored = StoredFilter.of(filter);
         final PlayerFilters filters = this.store.getOrCreate(player);
         if (filters.filters.contains(stored)) {
-            return false;
+            return Change.UNCHANGED;
         }
         filters.filters.add(stored);
-        this.store.save();
-        return true;
+        return new Change(true, this.store.save().saved());
     }
 
-    public boolean remove(final ServerPlayer player, final TradeFilter filter) {
+    public Change remove(final ServerPlayer player, final TradeFilter filter) {
         return this.remove(player.getUUID(), filter);
     }
 
-    synchronized boolean remove(final UUID player, final TradeFilter filter) {
+    synchronized Change remove(final UUID player, final TradeFilter filter) {
         final PlayerFilters filters = this.store.get(player);
         if (!filters.filters.remove(StoredFilter.of(filter))) {
-            return false;
+            return Change.UNCHANGED;
         }
-        this.store.save();
-        return true;
+        return new Change(true, this.store.save().saved());
     }
 
-    public synchronized boolean toggle(final ServerPlayer player, final TradeFilter filter) {
-        return this.remove(player, filter) ? false : this.add(player, filter);
-    }
-
-    public boolean clear(final ServerPlayer player) {
+    public Change clear(final ServerPlayer player) {
         return this.clear(player.getUUID());
     }
 
-    synchronized boolean clear(final UUID player) {
+    synchronized Change clear(final UUID player) {
         final PlayerFilters filters = this.store.get(player);
         if (filters.filters.isEmpty()) {
-            return false;
+            return Change.UNCHANGED;
         }
         filters.filters.clear();
-        this.store.save();
-        return true;
+        return new Change(true, this.store.save().saved());
     }
 
     public Optional<TradeFilter> protectedBy(

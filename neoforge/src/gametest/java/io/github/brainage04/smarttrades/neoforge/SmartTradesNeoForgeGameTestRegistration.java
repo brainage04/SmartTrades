@@ -91,6 +91,10 @@ public final class SmartTradesNeoForgeGameTestRegistration {
                 () -> SmartTradesGameTests::sneakClickOnUnrerollableVillagerOpensTrading);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
+                SmartTrades.of("filters_persist_to_the_config_file_and_reload"),
+                () -> SmartTradesGameTests::filtersPersistToTheConfigFileAndReload);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
                 SmartTrades.of("config_commands_change_save_and_reload_settings"),
                 () -> SmartTradesGameTests::configCommandsChangeSaveAndReloadSettings);
     }

@@ -62,11 +62,11 @@ class SmartTradesTest {
         final UUID firstPlayer = UUID.randomUUID();
         final UUID secondPlayer = UUID.randomUUID();
 
-        assertTrue(filters.add(firstPlayer, mendingBook));
-        assertFalse(filters.add(firstPlayer, mendingBook));
+        assertTrue(filters.add(firstPlayer, mendingBook).changed());
+        assertFalse(filters.add(firstPlayer, mendingBook).changed());
         assertEquals(List.of(mendingBook), filters.get(firstPlayer));
         assertTrue(filters.get(secondPlayer).isEmpty());
-        assertTrue(filters.remove(firstPlayer, mendingBook));
+        assertTrue(filters.remove(firstPlayer, mendingBook).changed());
         assertTrue(filters.get(firstPlayer).isEmpty());
     }
 
@@ -84,16 +84,16 @@ class SmartTradesTest {
         final TradeFilter swords =
                 new TradeFilter(
                         BuiltInRegistries.ITEM.getKey(Items.DIAMOND_SWORD), Optional.empty());
-        assertTrue(filters.add(firstPlayer, books));
-        assertTrue(filters.add(secondPlayer, swords));
+        assertTrue(filters.add(firstPlayer, books).changed());
+        assertTrue(filters.add(secondPlayer, swords).changed());
         filters.close();
 
         final PlayerTradeFilters restored = new PlayerTradeFilters();
         restored.load(file);
         assertEquals(List.of(books), restored.get(firstPlayer));
         assertEquals(List.of(swords), restored.get(secondPlayer));
-        assertTrue(restored.clear(firstPlayer));
-        assertFalse(restored.clear(firstPlayer));
+        assertTrue(restored.clear(firstPlayer).changed());
+        assertFalse(restored.clear(firstPlayer).changed());
         assertEquals(List.of(swords), restored.get(secondPlayer));
     }
 
@@ -134,8 +134,40 @@ class SmartTradesTest {
         final TradeFilter books =
                 new TradeFilter(
                         BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK), Optional.empty());
-        assertTrue(filters.add(player, books));
+        final PlayerTradeFilters.Change change = filters.add(player, books);
+        assertTrue(change.changed());
+        assertFalse(change.saved());
+        assertEquals(List.of(books), filters.get(player));
         filters.close();
         assertEquals("{broken", Files.readString(file));
+    }
+
+    @Test
+    void reloadReplacesFiltersOnlyWhenTheFileLoads() throws IOException {
+        final Path file = this.directory.resolve(PlayerTradeFilters.FILE_NAME);
+        final PlayerTradeFilters filters = new PlayerTradeFilters();
+        assertFalse(filters.reload());
+        filters.load(file);
+        final UUID player = new UUID(0, 1);
+        final TradeFilter books =
+                new TradeFilter(
+                        BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK), Optional.empty());
+        assertTrue(filters.add(player, books).saved());
+
+        Files.writeString(file, "{broken");
+        assertFalse(filters.reload());
+        assertEquals(List.of(books), filters.get(player));
+        assertEquals("{broken", Files.readString(file));
+
+        Files.writeString(
+                file,
+                "{\"schemaVersion\":1,\"players\":{\"%s\":{\"filters\":[{\"item\":\"minecraft:book\"}]}}}"
+                        .formatted(player));
+        assertTrue(filters.reload());
+        assertEquals(
+                List.of(
+                        new TradeFilter(
+                                BuiltInRegistries.ITEM.getKey(Items.BOOK), Optional.empty())),
+                filters.get(player));
     }
 }

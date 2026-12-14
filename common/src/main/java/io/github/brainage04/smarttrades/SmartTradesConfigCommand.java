@@ -85,14 +85,26 @@ final class SmartTradesConfigCommand {
     }
 
     private static int reload(final CommandSourceStack source) {
-        if (!SmartTradesConfigManager.reload()) {
-            return FEEDBACK.failure(
+        boolean failed = false;
+        if (SmartTradesConfigManager.reload()) {
+            FEEDBACK.success(source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
+        } else {
+            failed = true;
+            FEEDBACK.failure(
                     source,
                     "Could not reload %s. The current settings were kept.",
                     SmartTradesConfigManager.FILE_NAME);
         }
-        FEEDBACK.success(source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
-        return showAll(source);
+        if (PlayerTradeFilters.shared().reload()) {
+            FEEDBACK.success(source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
+        } else {
+            failed = true;
+            FEEDBACK.failure(
+                    source,
+                    "Could not reload %s. The current filters were kept.",
+                    PlayerTradeFilters.FILE_NAME);
+        }
+        return failed ? 0 : showAll(source);
     }
 
     private static String state(final boolean enabled) {
