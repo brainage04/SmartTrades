@@ -37,7 +37,7 @@ Listed in [BrainageLib's](https://github.com/brainage04/BrainageLib#commands) `/
 
 ## Config
 
-`config/smarttrades.json` holds the settings, both enabled by default. Edits apply with the reload command, which also reads the players file, and a file that fails to load keeps the current values.
+`config/smarttrades.json` holds the settings, both enabled by default.
 
 - **max_enchanted_book_trades**: stored enchantments on enchanted books are raised to their maximum level
 - **max_enchanted_item_trades**: regular enchantments on enchanted items are raised to their maximum level

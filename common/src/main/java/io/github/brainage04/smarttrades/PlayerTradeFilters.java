@@ -24,6 +24,7 @@ public final class PlayerTradeFilters {
 
     private WorldPlayerStore<PlayerFilters> store = newStore();
     private Path file;
+    private boolean reloadFailed;
 
     public PlayerTradeFilters() {}
 
@@ -46,23 +47,41 @@ public final class PlayerTradeFilters {
 
     public synchronized JsonFile.LoadResult<?> load(final Path file) {
         this.file = file;
+        this.reloadFailed = false;
         return this.store.load(file);
     }
 
+    public enum Reload {
+        RELOADED,
+        RECREATED,
+        FAILED
+    }
+
     /**
-     * Reads the file again and replaces the filters in memory only when it loads, so a file that
-     * fails to load keeps the current filters.
+     * Reads the file again and replaces the filters in memory when it loads. A missing file reloads
+     * as no filters and is recreated. A file that fails to load keeps the current filters and stops
+     * saving until a later reload succeeds, so the file is not overwritten.
      */
-    public synchronized boolean reload() {
+    public synchronized Reload reload() {
         if (this.file == null) {
-            return false;
+            return Reload.FAILED;
         }
         final WorldPlayerStore<PlayerFilters> candidate = newStore();
-        if (candidate.load(this.file) instanceof JsonFile.LoadResult.Loaded<?>) {
+        final JsonFile.LoadResult<?> result = candidate.load(this.file);
+        if (result instanceof JsonFile.LoadResult.Loaded<?>
+                || result instanceof JsonFile.LoadResult.Missing<?>) {
             this.store = candidate;
-            return true;
+            this.reloadFailed = false;
+            return result instanceof JsonFile.LoadResult.Missing<?>
+                    ? Reload.RECREATED
+                    : Reload.RELOADED;
         }
-        return false;
+        this.reloadFailed = true;
+        return Reload.FAILED;
+    }
+
+    private boolean save() {
+        return !this.reloadFailed && this.store.save().saved();
     }
 
     synchronized Path file() {
@@ -70,7 +89,9 @@ public final class PlayerTradeFilters {
     }
 
     public synchronized void close() {
-        this.store.close();
+        if (!this.reloadFailed) {
+            this.store.close();
+        }
     }
 
     public List<TradeFilter> get(final ServerPlayer player) {
@@ -95,7 +116,7 @@ public final class PlayerTradeFilters {
             return Change.UNCHANGED;
         }
         filters.filters.add(stored);
-        return new Change(true, this.store.save().saved());
+        return new Change(true, this.save());
     }
 
     public Change remove(final ServerPlayer player, final TradeFilter filter) {
@@ -107,7 +128,7 @@ public final class PlayerTradeFilters {
         if (!filters.filters.remove(StoredFilter.of(filter))) {
             return Change.UNCHANGED;
         }
-        return new Change(true, this.store.save().saved());
+        return new Change(true, this.save());
     }
 
     public Change clear(final ServerPlayer player) {
@@ -120,7 +141,7 @@ public final class PlayerTradeFilters {
             return Change.UNCHANGED;
         }
         filters.filters.clear();
-        return new Change(true, this.store.save().saved());
+        return new Change(true, this.save());
     }
 
     public Optional<TradeFilter> protectedBy(

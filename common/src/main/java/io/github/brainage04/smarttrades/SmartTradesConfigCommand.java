@@ -95,14 +95,22 @@ final class SmartTradesConfigCommand {
                     "Could not reload %s. The current settings were kept.",
                     SmartTradesConfigManager.FILE_NAME);
         }
-        if (PlayerTradeFilters.shared().reload()) {
-            FEEDBACK.success(source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
-        } else {
-            failed = true;
-            FEEDBACK.failure(
-                    source,
-                    "Could not reload %s. The current filters were kept.",
-                    PlayerTradeFilters.FILE_NAME);
+        switch (PlayerTradeFilters.shared().reload()) {
+            case RELOADED ->
+                    FEEDBACK.success(source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
+            case RECREATED ->
+                    FEEDBACK.success(
+                            source,
+                            "%s was missing and has been recreated without filters.",
+                            false,
+                            PlayerTradeFilters.FILE_NAME);
+            case FAILED -> {
+                failed = true;
+                FEEDBACK.failure(
+                        source,
+                        "Could not reload %s. The current filters were kept and will not be saved until a reload succeeds.",
+                        PlayerTradeFilters.FILE_NAME);
+            }
         }
         return failed ? 0 : showAll(source);
     }

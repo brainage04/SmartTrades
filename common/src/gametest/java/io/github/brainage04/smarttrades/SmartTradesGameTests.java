@@ -1109,6 +1109,10 @@ public final class SmartTradesGameTests {
                 helper.assertTrue(
                         filters.get(player).size() == 1,
                         "A reload that fails must keep the filters in memory");
+                fixture.clearMessages();
+                helper.assertTrue(
+                        command(player, "filter add minecraft:book") == 0,
+                        "A filter change after a failed reload must report it was not saved");
                 helper.assertTrue(
                         readFile(file).equals("{broken"),
                         "A file that failed to load must not be overwritten");
