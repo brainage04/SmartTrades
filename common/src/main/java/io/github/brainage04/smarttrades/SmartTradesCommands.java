@@ -34,7 +34,8 @@ public final class SmartTradesCommands {
     private static final HelpPage HELP =
             HelpPage.create(FEEDBACK, ROOT_LITERAL)
                     .line("/smarttrades reroll – reroll the villager you are trading with")
-                    .line("/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
+                    .line(
+                            "/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
                     .line("/smarttrades filter <list|clear> – show or clear your protected trades")
                     .line("/smarttrades config – operator-only settings");
 
@@ -213,7 +214,8 @@ public final class SmartTradesCommands {
         source.sendSuccess(
                 () ->
                         Component.translatableWithFallback(
-                                "smarttrades.filter." + (change.changed() ? changedKey : unchangedKey),
+                                "smarttrades.filter."
+                                        + (change.changed() ? changedKey : unchangedKey),
                                 change.changed() ? changedFallback : unchangedFallback,
                                 filter.description()),
                 false);

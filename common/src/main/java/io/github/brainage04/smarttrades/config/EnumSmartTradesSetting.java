@@ -3,7 +3,7 @@ package io.github.brainage04.smarttrades.config;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
-public enum SmartTradesSetting {
+public enum EnumSmartTradesSetting {
     MAX_ENCHANTED_BOOK_TRADES(
             SmartTradesConfig.MAX_ENCHANTED_BOOK_TRADES_KEY,
             SmartTradesConfig::maxEnchantedBookTrades,
@@ -17,7 +17,7 @@ public enum SmartTradesSetting {
     private final Predicate<SmartTradesConfig> getter;
     private final BiConsumer<SmartTradesConfig, Boolean> setter;
 
-    SmartTradesSetting(
+    EnumSmartTradesSetting(
             final String key,
             final Predicate<SmartTradesConfig> getter,
             final BiConsumer<SmartTradesConfig, Boolean> setter) {

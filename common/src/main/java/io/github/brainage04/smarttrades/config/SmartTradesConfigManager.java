@@ -52,7 +52,7 @@ public final class SmartTradesConfigManager {
         if (!(element instanceof JsonObject object)) {
             throw new JsonParseException("Expected a JSON object");
         }
-        for (final SmartTradesSetting setting : SmartTradesSetting.values()) {
+        for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
             final JsonElement value = object.get(setting.key());
             if (value != null
                     && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean())) {

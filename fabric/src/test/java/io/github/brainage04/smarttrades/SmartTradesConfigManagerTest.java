@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
-import io.github.brainage04.smarttrades.config.SmartTradesSetting;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,16 +33,17 @@ class SmartTradesConfigManagerTest {
         assertTrue(config.maxEnchantedBookTrades());
         assertTrue(config.maxEnchantedItemTrades());
         final JsonObject document = this.written();
-        for (final SmartTradesSetting setting : SmartTradesSetting.values()) {
+        for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
             assertTrue(document.get(setting.key()).getAsBoolean(), setting.key());
         }
-        assertEquals(SmartTradesSetting.values().length, document.size());
+        assertEquals(EnumSmartTradesSetting.values().length, document.size());
     }
 
     @Test
     void savedChangesLoadAgainUnderTheJsonKeys() throws IOException {
         SmartTradesConfigManager.initialize(this.directory);
-        SmartTradesSetting.MAX_ENCHANTED_BOOK_TRADES.set(SmartTradesConfigManager.config(), false);
+        EnumSmartTradesSetting.MAX_ENCHANTED_BOOK_TRADES.set(
+                SmartTradesConfigManager.config(), false);
         assertTrue(SmartTradesConfigManager.save());
         assertFalse(this.written().get("max_enchanted_book_trades").getAsBoolean());
         assertTrue(this.written().get("max_enchanted_item_trades").getAsBoolean());
@@ -73,7 +74,7 @@ class SmartTradesConfigManagerTest {
             SmartTradesConfigManager.initialize(this.directory);
             assertTrue(SmartTradesConfigManager.config().maxEnchantedBookTrades(), invalid);
             assertTrue(SmartTradesConfigManager.config().maxEnchantedItemTrades(), invalid);
-            SmartTradesSetting.MAX_ENCHANTED_ITEM_TRADES.set(
+            EnumSmartTradesSetting.MAX_ENCHANTED_ITEM_TRADES.set(
                     SmartTradesConfigManager.config(), false);
             assertFalse(SmartTradesConfigManager.save(), invalid);
             assertEquals(invalid, Files.readString(this.file()));
@@ -83,7 +84,8 @@ class SmartTradesConfigManagerTest {
     @Test
     void aFailedReloadKeepsTheValuesInEffectUntilAGoodFileIsRead() throws IOException {
         SmartTradesConfigManager.initialize(this.directory);
-        SmartTradesSetting.MAX_ENCHANTED_BOOK_TRADES.set(SmartTradesConfigManager.config(), false);
+        EnumSmartTradesSetting.MAX_ENCHANTED_BOOK_TRADES.set(
+                SmartTradesConfigManager.config(), false);
         assertTrue(SmartTradesConfigManager.save());
 
         Files.writeString(this.file(), "{broken");

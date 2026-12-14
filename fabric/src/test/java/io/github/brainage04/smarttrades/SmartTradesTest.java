@@ -146,7 +146,7 @@ class SmartTradesTest {
     void reloadReplacesFiltersOnlyWhenTheFileLoads() throws IOException {
         final Path file = this.directory.resolve(PlayerTradeFilters.FILE_NAME);
         final PlayerTradeFilters filters = new PlayerTradeFilters();
-        assertEquals(PlayerTradeFilters.Reload.FAILED, filters.reload());
+        assertEquals(PlayerTradeFilters.EnumReload.FAILED, filters.reload());
         filters.load(file);
         final UUID player = new UUID(0, 1);
         final TradeFilter books =
@@ -155,10 +155,13 @@ class SmartTradesTest {
         assertTrue(filters.add(player, books).saved());
 
         Files.writeString(file, "{broken");
-        assertEquals(PlayerTradeFilters.Reload.FAILED, filters.reload());
+        assertEquals(PlayerTradeFilters.EnumReload.FAILED, filters.reload());
         assertEquals(List.of(books), filters.get(player));
-        final PlayerTradeFilters.Change change = filters.add(player, new TradeFilter(
-                BuiltInRegistries.ITEM.getKey(Items.BOOK), Optional.empty()));
+        final PlayerTradeFilters.Change change =
+                filters.add(
+                        player,
+                        new TradeFilter(
+                                BuiltInRegistries.ITEM.getKey(Items.BOOK), Optional.empty()));
         assertTrue(change.changed());
         assertFalse(change.saved());
         filters.close();
@@ -168,7 +171,7 @@ class SmartTradesTest {
                 file,
                 "{\"schemaVersion\":1,\"players\":{\"%s\":{\"filters\":[{\"item\":\"minecraft:book\"}]}}}"
                         .formatted(player));
-        assertEquals(PlayerTradeFilters.Reload.RELOADED, filters.reload());
+        assertEquals(PlayerTradeFilters.EnumReload.RELOADED, filters.reload());
         assertEquals(
                 List.of(
                         new TradeFilter(
@@ -177,7 +180,7 @@ class SmartTradesTest {
         assertTrue(filters.add(player, books).saved());
 
         Files.delete(file);
-        assertEquals(PlayerTradeFilters.Reload.RECREATED, filters.reload());
+        assertEquals(PlayerTradeFilters.EnumReload.RECREATED, filters.reload());
         assertTrue(filters.get(player).isEmpty());
         assertTrue(Files.exists(file));
     }

@@ -4,9 +4,9 @@ import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.github.brainage04.brainagelib.feedback.ModFeedback;
+import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
-import io.github.brainage04.smarttrades.config.SmartTradesSetting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
@@ -23,14 +23,14 @@ final class SmartTradesConfigCommand {
                         .executes(context -> showAll(context.getSource()))
                         .then(literal(STATUS).executes(context -> showAll(context.getSource())))
                         .then(literal("reload").executes(context -> reload(context.getSource())));
-        for (final SmartTradesSetting setting : SmartTradesSetting.values()) {
+        for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
             config.then(settingNode(setting));
         }
         return config;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> settingNode(
-            final SmartTradesSetting setting) {
+            final EnumSmartTradesSetting setting) {
         return literal(setting.key())
                 .executes(context -> showOne(context.getSource(), setting))
                 .then(literal(STATUS).executes(context -> showOne(context.getSource(), setting)))
@@ -54,13 +54,14 @@ final class SmartTradesConfigCommand {
 
     private static int showAll(final CommandSourceStack source) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
-        for (final SmartTradesSetting setting : SmartTradesSetting.values()) {
+        for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
             FEEDBACK.neutral(source, "%s: %s", setting.key(), state(setting.get(config)));
         }
-        return SmartTradesSetting.values().length;
+        return EnumSmartTradesSetting.values().length;
     }
 
-    private static int showOne(final CommandSourceStack source, final SmartTradesSetting setting) {
+    private static int showOne(
+            final CommandSourceStack source, final EnumSmartTradesSetting setting) {
         return FEEDBACK.neutral(
                 source,
                 "%s: %s",
@@ -70,7 +71,7 @@ final class SmartTradesConfigCommand {
 
     private static int change(
             final CommandSourceStack source,
-            final SmartTradesSetting setting,
+            final EnumSmartTradesSetting setting,
             final boolean enabled) {
         setting.set(SmartTradesConfigManager.config(), enabled);
         if (!SmartTradesConfigManager.save()) {

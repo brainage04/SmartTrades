@@ -13,9 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 /**
- * Every player's trade filters, stored in {@code smarttrades-players.json} in the config
- * directory. A file that fails to load is kept unchanged; filter changes then apply for the session
- * only.
+ * Every player's trade filters, stored in {@code smarttrades-players.json} in the config directory.
+ * A file that fails to load is kept unchanged; filter changes then apply for the session only.
  */
 public final class PlayerTradeFilters {
     public static final String FILE_NAME = "smarttrades-players.json";
@@ -32,7 +31,10 @@ public final class PlayerTradeFilters {
         return SHARED;
     }
 
-    /** The result of changing a player's filters: whether anything changed, and whether it was saved. */
+    /**
+     * The result of changing a player's filters: whether anything changed, and whether it was
+     * saved.
+     */
     public record Change(boolean changed, boolean saved) {
         private static final Change UNCHANGED = new Change(false, true);
     }
@@ -51,7 +53,7 @@ public final class PlayerTradeFilters {
         return this.store.load(file);
     }
 
-    public enum Reload {
+    public enum EnumReload {
         RELOADED,
         RECREATED,
         FAILED
@@ -62,9 +64,9 @@ public final class PlayerTradeFilters {
      * as no filters and is recreated. A file that fails to load keeps the current filters and stops
      * saving until a later reload succeeds, so the file is not overwritten.
      */
-    public synchronized Reload reload() {
+    public synchronized EnumReload reload() {
         if (this.file == null) {
-            return Reload.FAILED;
+            return EnumReload.FAILED;
         }
         final WorldPlayerStore<PlayerFilters> candidate = newStore();
         final JsonFile.LoadResult<?> result = candidate.load(this.file);
@@ -73,11 +75,11 @@ public final class PlayerTradeFilters {
             this.store = candidate;
             this.reloadFailed = false;
             return result instanceof JsonFile.LoadResult.Missing<?>
-                    ? Reload.RECREATED
-                    : Reload.RELOADED;
+                    ? EnumReload.RECREATED
+                    : EnumReload.RELOADED;
         }
         this.reloadFailed = true;
-        return Reload.FAILED;
+        return EnumReload.FAILED;
     }
 
     private boolean save() {
