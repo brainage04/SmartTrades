@@ -11,7 +11,7 @@ iconFile="assets/smarttrades/icon.png"
 displayURL="https://github.com/brainage04/SmartTrades"
 logoBlur=false
 authors="brainage04"
-description='''Rerolls untraded villagers, protects player-selected trades, and guarantees max-level enchantment outputs.'''
+description='''SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that improves villager trading without requiring modded clients.'''
 [[mixins]]
 config="smarttrades.mixins.json"
 

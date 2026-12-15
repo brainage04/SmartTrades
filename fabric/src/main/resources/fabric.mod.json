@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "Rerolls untraded villagers, protects player-selected trades, and guarantees max-level enchantment outputs.",
+	"description": "SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that improves villager trading without requiring modded clients.",
 	"authors": [
 		"brainage04"
 	],
