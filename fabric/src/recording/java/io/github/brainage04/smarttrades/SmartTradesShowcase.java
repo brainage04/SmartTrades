@@ -1,187 +1,595 @@
 package io.github.brainage04.smarttrades;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import java.util.List;
 import java.util.Set;
-import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponentType;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * The client GameTest's film: a librarian and a weaponsmith whose generated trades are maxed, their
- * results staged in the hotbar, and the captions around the trading screen.
+ * The showcase film. Each feature is shown switched off or missing first, then working. Both halves
+ * of a pair roll their trades from the same random seed, so vanilla rolls the same trade twice and
+ * only the mod makes the difference.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class SmartTradesShowcase {
-    private static UUID librarianId;
-    private static UUID equipmentSmithId;
+    private static final int FLOOR_Y = -61;
+    private static final int FLOOR_HALF_WIDTH = 24;
+    private static final int STRIPE_WIDTH = 4;
+    private static final Vec3 STAND = new Vec3(0.5D, FLOOR_Y + 1, 2.9D);
+    private static final Vec3 VILLAGER = new Vec3(0.5D, FLOOR_Y + 1, 0.5D);
+    private static final double VILLAGER_CHEST = 1.4D;
+    private static final float NORTH = 180.0F;
+
+    private static final int MERCHANT_WIDTH = 276;
+    private static final int MERCHANT_HEIGHT = 166;
+    private static final int OFFER_RESULT_X = 81;
+    private static final int FIRST_OFFER_Y = 28;
+    private static final int OFFER_SPACING = 20;
+    private static final int CONTROLS_Y =
+            MERCHANT_HEIGHT
+                    + SmartTrades.CONTROL_BUTTON_GAP
+                    + SmartTrades.CONTROL_BUTTON_HEIGHT / 2;
+
+    private static final int BEFORE_TICKS = 6;
+    private static final int READ_TICKS = 30;
+    private static final int COMMAND_TICKS = 14;
+    private static final int SCREEN_TICKS = 8;
+    private static final int LOAD_TIMEOUT_TICKS = 2400;
+    private static final int TIMEOUT_TICKS = 100;
+    private static final int MAX_SEED = 200_000;
+
+    private static final String BOOKS = "max_enchanted_book_trades";
+    private static final String ITEMS = "max_enchanted_item_trades";
 
     private SmartTradesShowcase() {}
 
-    /** The staged librarian, whose trading screen the GameTest opens. */
-    public static UUID librarianId() {
-        return librarianId;
-    }
-
-    public static void stage(final MinecraftServer server) {
+    /** Builds the floor before the client joins. */
+    public static void buildStage(final MinecraftServer server) {
         final ServerLevel level = server.overworld();
-        SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
-        SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
-        final ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-        player.teleportTo(level, 2.5, -60.0, 4.0, Set.of(), 180.0F, 0.0F, false);
-
-        final Villager librarian =
-                generatedVillager(level, VillagerProfession.LIBRARIAN, 1, true, 2.5, -60.0, 2.5);
-        final Villager equipmentSmith =
-                generatedVillager(level, VillagerProfession.WEAPONSMITH, 5, false, 5.5, -60.0, 2.5);
-        player.getInventory().setItem(0, firstEnchantedTrade(librarian, true));
-        player.getInventory().setItem(1, firstEnchantedTrade(equipmentSmith, false));
-        librarianId = librarian.getUUID();
-        equipmentSmithId = equipmentSmith.getUUID();
-    }
-
-    public static void showMaxBook(final ClientGameTestContext context) {
-        ClientGameTestRecorder.startRecording(context);
-        ClientGameTestRecorder.showStep(
-                context,
-                "librarian-max-book",
-                "Generated max-level enchanted book",
-                "A real librarian offer result is staged in the visible inventory with every enchantment at its maximum level");
-        openInventoryScreen(context);
-        context.waitTicks(60);
-    }
-
-    public static void captionRerollControls(final ClientGameTestContext context) {
-        ClientGameTestRecorder.showStep(
-                context,
-                "trade-reroll-controls",
-                "Per-player reroll controls",
-                "The optional client adds Reroll trades and Toggle filter controls beneath the standard villager trading screen");
-    }
-
-    public static void showMaxEquipment(final ClientGameTestContext context) {
-        context.waitTicks(60);
-        ClientGameTestRecorder.showStep(
-                context,
-                "equipment-max-item",
-                "Generated max-level equipment",
-                "A real weaponsmith offer result is staged in the visible inventory with every enchantment at its maximum level");
-        openInventoryScreen(context);
-        context.waitTicks(60);
-    }
-
-    public static void cleanup(final MinecraftServer server) {
-        final ServerLevel level = server.overworld();
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            player.closeContainer();
-            PlayerTradeFilters.shared().clear(player);
+        for (final BlockPos pos :
+                BlockPos.betweenClosed(
+                        -FLOOR_HALF_WIDTH,
+                        FLOOR_Y,
+                        -FLOOR_HALF_WIDTH,
+                        FLOOR_HALF_WIDTH,
+                        FLOOR_Y,
+                        FLOOR_HALF_WIDTH)) {
+            level.setBlockAndUpdate(
+                    pos,
+                    Math.floorMod(pos.getZ(), 2 * STRIPE_WIDTH) < STRIPE_WIDTH
+                            ? Blocks.SMOOTH_QUARTZ.defaultBlockState()
+                            : Blocks.CONCRETE.black().defaultBlockState());
         }
-        if (librarianId != null) {
-            final Entity librarian = level.getEntity(librarianId);
-            if (librarian != null) {
-                librarian.discard();
-            }
-        }
-        if (equipmentSmithId != null) {
-            final Entity equipmentSmith = level.getEntity(equipmentSmithId);
-            if (equipmentSmith != null) {
-                equipmentSmith.discard();
-            }
-        }
-        librarianId = null;
-        equipmentSmithId = null;
     }
 
-    private static Villager generatedVillager(
-            final ServerLevel level,
+    public static void film(
+            final ClientGameTestContext context, final TestDedicatedServerContext server) {
+        server.runOnServer(s -> command(s, "op " + player(s).getScoreboardName()));
+        final long sharpness =
+                server.computeOnServer(
+                        s ->
+                                seed(
+                                        s,
+                                        VillagerProfession.LIBRARIAN,
+                                        1,
+                                        offers -> level(s, offers, Enchantments.SHARPNESS) == 1));
+        final long sword =
+                server.computeOnServer(
+                        s ->
+                                seed(
+                                        s,
+                                        VillagerProfession.WEAPONSMITH,
+                                        5,
+                                        offers -> lowEnchantments(offers) >= 2));
+        final long mending =
+                server.computeOnServer(
+                        s ->
+                                seed(
+                                        s,
+                                        VillagerProfession.LIBRARIAN,
+                                        1,
+                                        offers -> level(s, offers, Enchantments.MENDING) == 1));
+
+        showTrade(
+                context,
+                server,
+                "smarttrades.books_off",
+                "Enchanted books, setting off",
+                "This librarian rolls Sharpness I",
+                VillagerProfession.LIBRARIAN,
+                1,
+                sharpness,
+                BOOKS,
+                false);
+        showTrade(
+                context,
+                server,
+                "smarttrades.books_on",
+                "Enchanted books at their maximum level",
+                "The same roll is now a Sharpness V book",
+                VillagerProfession.LIBRARIAN,
+                1,
+                sharpness,
+                BOOKS,
+                true);
+        showTrade(
+                context,
+                server,
+                "smarttrades.items_off",
+                "Enchanted gear, setting off",
+                "This weaponsmith rolls low enchantments",
+                VillagerProfession.WEAPONSMITH,
+                5,
+                sword,
+                ITEMS,
+                false);
+        showTrade(
+                context,
+                server,
+                "smarttrades.items_on",
+                "Enchanted gear at its maximum level",
+                "The same roll has every enchantment at its maximum",
+                VillagerProfession.WEAPONSMITH,
+                5,
+                sword,
+                ITEMS,
+                true);
+        plainClick(context, server, sharpness);
+        sneakClick(context, server, sharpness);
+        unprotected(context, server, mending);
+        protectedTrade(context, server, mending);
+        buttonsBlocked(context, server, mending);
+        buttonsReroll(context, server);
+    }
+
+    /** Types the setting's command when it switches the setting on, then opens the trades. */
+    private static void showTrade(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final String id,
+            final String title,
+            final String subtitle,
             final ResourceKey<VillagerProfession> profession,
             final int professionLevel,
-            final boolean bookTrade,
-            final double x,
-            final double y,
-            final double z) {
-        for (int attempt = 0; attempt < 40; attempt++) {
-            final Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
-            if (villager == null) {
-                throw new AssertionError("Expected villager creation to succeed.");
-            }
-            villager.setPos(x, y, z);
-            villager.setNoAi(true);
-            villager.getRandom().setSeed(100L + attempt);
-            villager.setVillagerData(
-                    villager.getVillagerData()
-                            .withProfession(level.registryAccess(), profession)
-                            .withLevel(professionLevel));
-            level.addFreshEntity(villager);
-            if (hasMaxedGeneratedTrade(villager, bookTrade)) {
-                return villager;
-            }
-            villager.discard();
+            final long seed,
+            final String setting,
+            final boolean enabled) {
+        server.runOnServer(
+                s -> {
+                    SmartTradesConfigManager.config().setMaxEnchantedBookTrades(false);
+                    SmartTradesConfigManager.config().setMaxEnchantedItemTrades(false);
+                });
+        arrive(context, server, profession, professionLevel);
+        startStage(context, id, title, subtitle);
+        if (enabled) {
+            ClientGameTestCommands.typeCommand(
+                    context, "smarttrades config " + setting + " enable", COMMAND_TICKS);
+            ClientGameTestCommands.awaitChat(context, setting + " is now enabled.");
         }
-        throw new AssertionError(
-                "Expected a generated "
-                        + (bookTrade ? "librarian book" : "equipment")
-                        + " trade with enchantments.");
-    }
-
-    private static boolean hasMaxedGeneratedTrade(
-            final Villager villager, final boolean bookTrade) {
-        for (MerchantOffer offer : villager.getOffers()) {
-            final ItemEnchantments enchantments =
-                    offer.getResult()
-                            .getOrDefault(enchantmentComponent(bookTrade), ItemEnchantments.EMPTY);
-            if (!enchantments.isEmpty()) {
-                for (Holder<Enchantment> enchantment : enchantments.keySet()) {
-                    if (enchantments.getLevel(enchantment) != enchantment.value().getMaxLevel()) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static ItemStack firstEnchantedTrade(final Villager villager, final boolean bookTrade) {
-        for (MerchantOffer offer : villager.getOffers()) {
-            if (!offer.getResult()
-                    .getOrDefault(enchantmentComponent(bookTrade), ItemEnchantments.EMPTY)
-                    .isEmpty()) {
-                return offer.getResult().copy();
-            }
-        }
-        throw new AssertionError("Expected a generated enchanted trade result.");
-    }
-
-    private static DataComponentType<ItemEnchantments> enchantmentComponent(
-            final boolean bookTrade) {
-        return bookTrade ? DataComponents.STORED_ENCHANTMENTS : DataComponents.ENCHANTMENTS;
-    }
-
-    private static void openInventoryScreen(final ClientGameTestContext context) {
+        roll(server, seed);
+        openTrades(context);
+        final int offer = enchantedOffer(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, offer));
+        ClientGameTestStages.hold(context, READ_TICKS);
         context.runOnClient(
                 client -> {
-                    if (client.player.containerMenu instanceof MerchantMenu) {
-                        client.player.closeContainer();
-                    }
-                    client.gui.setScreen(new InventoryScreen(client.player));
+                    final ItemEnchantments shown =
+                            enchantments(menu(client.player.containerMenu).getOffers().get(offer));
+                    final boolean maxed =
+                            shown.entrySet().stream()
+                                    .allMatch(
+                                            entry ->
+                                                    entry.getIntValue()
+                                                            == entry.getKey()
+                                                                    .value()
+                                                                    .getMaxLevel());
+                    check(maxed == enabled, id + " shows " + shown);
                 });
+        endStage(context, id);
+        closeTrades(context);
+    }
+
+    private static void plainClick(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        maximumLevels(server);
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.click";
+        startStage(context, id, "Right-click", "The librarian opens its trades as usual");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        endStage(context, id);
+        closeTrades(context);
+    }
+
+    private static void sneakClick(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final ItemStack before =
+                server.computeOnServer(s -> villager(s).getOffers().getFirst().getResult().copy());
+        final String id = "smarttrades.reroll";
+        startStage(
+                context,
+                id,
+                "Sneak and right-click with an emerald",
+                "The librarian gets new trades, and you keep the emerald");
+        reroll(context);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, 0));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        server.runOnServer(
+                s -> {
+                    check(
+                            !ItemStack.matches(
+                                    before, villager(s).getOffers().getFirst().getResult()),
+                            "The reroll must change the first trade");
+                    check(
+                            player(s).getMainHandItem().getCount() == 1,
+                            "The reroll must not take the emerald");
+                });
+        endStage(context, id);
+        closeTrades(context);
+    }
+
+    private static void unprotected(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.unprotected";
+        startStage(
+                context,
+                id,
+                "Without a filter",
+                "A reroll throws away this librarian's Mending book");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        closeTrades(context);
+        reroll(context);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
+        endStage(context, id);
+    }
+
+    private static void protectedTrade(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.protected";
+        startStage(
+                context, id, "With a filter for Mending", "The reroll stops and the trades open");
+        ClientGameTestCommands.typeCommand(
+                context,
+                "smarttrades filter add minecraft:enchanted_book minecraft:mending",
+                COMMAND_TICKS);
+        ClientGameTestCommands.awaitChat(context, "Protected ");
+        reroll(context);
+        waitForTrades(context);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Reroll blocked");
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        endStage(context, id);
+        closeTrades(context);
+    }
+
+    /** The trading screen stays open into the next stage. */
+    private static void buttonsBlocked(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.button_blocked";
+        startStage(
+                context,
+                id,
+                "Reroll trades button, trade protected",
+                "The protected Mending book stays");
+        openTrades(context);
+        ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Reroll blocked");
+        ClientGameTestStages.hold(context, SCREEN_TICKS);
+        endStage(context, id);
+    }
+
+    private static void buttonsReroll(
+            final ClientGameTestContext context, final TestDedicatedServerContext server) {
+        final int offer = enchantedOffer(context);
+        final String id = "smarttrades.button_reroll";
+        startStage(
+                context,
+                id,
+                "Toggle filter, then Reroll trades",
+                "The filter for the selected trade is off, and new trades appear at once");
+        ClientGameTestMouse.click(
+                context, offerResult(context, offer), InputConstants.MOUSE_BUTTON_LEFT);
+        ClientGameTestMouse.click(context, filterButton(context), InputConstants.MOUSE_BUTTON_LEFT);
+        ClientGameTestCommands.awaitChat(context, "Removed protection for ");
+        ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
+        ClientGameTestMouse.glideTo(context, offerResult(context, 0));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        endStage(context, id);
+        closeTrades(context);
+    }
+
+    private static void maximumLevels(final TestDedicatedServerContext server) {
+        server.runOnServer(
+                s -> {
+                    SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
+                    SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
+                });
+    }
+
+    /** Puts a new villager and the player in place, off camera. */
+    private static void arrive(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final ResourceKey<VillagerProfession> profession,
+            final int professionLevel) {
+        final int id =
+                server.computeOnServer(
+                        s -> {
+                            final ServerLevel level = s.overworld();
+                            clearVillagers(level);
+                            final ServerPlayer player = player(s);
+                            player.setGameMode(GameType.SURVIVAL);
+                            player.getInventory().clearContent();
+                            player.getInventory().setItem(0, new ItemStack(Items.EMERALD));
+                            player.teleportTo(
+                                    level, STAND.x, STAND.y, STAND.z, Set.of(), NORTH, 0.0F, true);
+                            final Villager villager =
+                                    villager(level, profession, professionLevel);
+                            level.addFreshEntity(villager);
+                            return villager.getId();
+                        });
+        context.waitFor(
+                client ->
+                        client.level.getEntity(id) != null
+                                && client.player.position().distanceTo(STAND) < 0.01D
+                                && client.player.getMainHandItem().is(Items.EMERALD),
+                LOAD_TIMEOUT_TICKS);
+        ClientGameTestPlayerActions.lookAt(context, VILLAGER.add(0.0D, VILLAGER_CHEST, 0.0D));
+        ClientGameTestCommands.clearChat(context);
+        ClientGameTestWaits.waitForRenderSettled(context, 2, LOAD_TIMEOUT_TICKS);
+        ClientGameTestPlayerActions.requireLookingAtEntity(context, id);
+    }
+
+    private static Villager villager(
+            final ServerLevel level,
+            final ResourceKey<VillagerProfession> profession,
+            final int professionLevel) {
+        final Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        villager.snapTo(VILLAGER.x, VILLAGER.y, VILLAGER.z, 0.0F, 0.0F);
+        villager.setYHeadRot(0.0F);
+        villager.setYBodyRot(0.0F);
+        villager.setNoAi(true);
+        villager.setVillagerData(
+                villager.getVillagerData()
+                        .withProfession(level.registryAccess(), profession)
+                        .withLevel(professionLevel));
+        return villager;
+    }
+
+    private static void roll(final TestDedicatedServerContext server, final long seed) {
+        server.runOnServer(s -> roll(s, villager(s), seed));
+    }
+
+    /** Generates the villager's trades. Trade sets roll on the server's named random sequences. */
+    private static MerchantOffers roll(
+            final MinecraftServer server, final Villager villager, final long seed) {
+        command(server, "random reset * " + seed);
+        return villager.getOffers();
+    }
+
+    private static void command(final MinecraftServer server, final String command) {
+        server.getCommands()
+                .performPrefixedCommand(
+                        server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
+    /** The first seed whose vanilla trades match. */
+    private static long seed(
+            final MinecraftServer server,
+            final ResourceKey<VillagerProfession> profession,
+            final int professionLevel,
+            final Predicate<MerchantOffers> wanted) {
+        SmartTradesConfigManager.config().setMaxEnchantedBookTrades(false);
+        SmartTradesConfigManager.config().setMaxEnchantedItemTrades(false);
+        for (long seed = 0; seed < MAX_SEED; seed++) {
+            final Villager villager = villager(server.overworld(), profession, professionLevel);
+            if (wanted.test(roll(server, villager, seed))) {
+                return seed;
+            }
+        }
+        throw new AssertionError("No seed gives the wanted " + profession.identifier() + " trade");
+    }
+
+    private static int level(
+            final MinecraftServer server,
+            final MerchantOffers offers,
+            final ResourceKey<Enchantment> enchantment) {
+        return offers.stream()
+                .mapToInt(
+                        offer ->
+                                enchantments(offer)
+                                        .getLevel(
+                                                server.registryAccess()
+                                                        .lookupOrThrow(Registries.ENCHANTMENT)
+                                                        .getOrThrow(enchantment)))
+                .max()
+                .orElse(0);
+    }
+
+    /** How many of the enchantments on the one enchanted trade are below their maximum. */
+    private static long lowEnchantments(final MerchantOffers offers) {
+        return offers.stream()
+                .flatMap(offer -> enchantments(offer).entrySet().stream())
+                .filter(entry -> entry.getIntValue() < entry.getKey().value().getMaxLevel())
+                .count();
+    }
+
+    private static ItemEnchantments enchantments(final MerchantOffer offer) {
+        final ItemStack result = offer.getResult();
+        return result.getOrDefault(
+                result.is(Items.ENCHANTED_BOOK)
+                        ? DataComponents.STORED_ENCHANTMENTS
+                        : DataComponents.ENCHANTMENTS,
+                ItemEnchantments.EMPTY);
+    }
+
+    private static int enchantedOffer(final ClientGameTestContext context) {
+        return context.computeOnClient(
+                client -> {
+                    final MerchantOffers offers = menu(client.player.containerMenu).getOffers();
+                    for (int index = 0; index < offers.size(); index++) {
+                        if (!enchantments(offers.get(index)).isEmpty()) {
+                            return index;
+                        }
+                    }
+                    throw new AssertionError("The villager must sell something enchanted");
+                });
+    }
+
+    private static MerchantMenu menu(final Object menu) {
+        if (menu instanceof MerchantMenu merchant) {
+            return merchant;
+        }
+        throw new AssertionError("The trading screen must be open");
+    }
+
+    private static void openTrades(final ClientGameTestContext context) {
+        ClientGameTestPlayerActions.click(context, options -> options.keyUse);
+        waitForTrades(context);
+    }
+
+    private static void waitForTrades(final ClientGameTestContext context) {
+        context.waitForScreen(MerchantScreen.class);
+        context.waitFor(
+                client ->
+                        client.player.containerMenu instanceof MerchantMenu merchant
+                                && !merchant.getOffers().isEmpty(),
+                TIMEOUT_TICKS);
+    }
+
+    private static void closeTrades(final ClientGameTestContext context) {
+        context.getInput().pressKey(options -> options.keyInventory);
+        context.waitFor(client -> client.gui.screen() == null, TIMEOUT_TICKS);
+        context.waitTicks(2);
+    }
+
+    private static void reroll(final ClientGameTestContext context) {
+        context.getInput().holdKey(options -> options.keyShift);
+        context.waitTicks(4);
+        ClientGameTestPlayerActions.click(context, options -> options.keyUse);
+        context.getInput().releaseKey(options -> options.keyShift);
+        context.waitTicks(4);
+    }
+
+    private static Vec2 screenPoint(final ClientGameTestContext context, final int x, final int y) {
+        return context.computeOnClient(
+                client ->
+                        new Vec2(
+                                (client.gui.screen().width - MERCHANT_WIDTH) / 2 + x,
+                                (client.gui.screen().height - MERCHANT_HEIGHT) / 2 + y));
+    }
+
+    private static Vec2 offerResult(final ClientGameTestContext context, final int offer) {
+        return screenPoint(context, OFFER_RESULT_X, FIRST_OFFER_Y + offer * OFFER_SPACING);
+    }
+
+    private static Vec2 rerollButton(final ClientGameTestContext context) {
+        return screenPoint(
+                context,
+                SmartTrades.REROLL_BUTTON_X + SmartTrades.CONTROL_BUTTON_WIDTH / 2,
+                CONTROLS_Y);
+    }
+
+    private static Vec2 filterButton(final ClientGameTestContext context) {
+        return screenPoint(
+                context,
+                SmartTrades.FILTER_BUTTON_X + SmartTrades.CONTROL_BUTTON_WIDTH / 2,
+                CONTROLS_Y);
+    }
+
+    private static void startStage(
+            final ClientGameTestContext context,
+            final String id,
+            final String title,
+            final String subtitle) {
+        ClientGameTestStages.markStage(id);
+        ClientGameTestRecorder.showStep(context, id, title, subtitle);
+        ClientGameTestStages.hold(context, BEFORE_TICKS);
+    }
+
+    private static void endStage(final ClientGameTestContext context, final String id) {
+        ClientGameTestStages.endStage(context, id);
+    }
+
+    private static void clearVillagers(final ServerLevel level) {
+        final List<Villager> villagers =
+                level.getEntitiesOfClass(
+                        Villager.class, AABB.ofSize(VILLAGER, 48.0D, 48.0D, 48.0D));
+        villagers.forEach(Villager::discard);
+    }
+
+    static Villager villager(final MinecraftServer server) {
+        return server.overworld()
+                .getEntitiesOfClass(Villager.class, AABB.ofSize(VILLAGER, 4.0D, 4.0D, 4.0D))
+                .getFirst();
+    }
+
+    private static ServerPlayer player(final MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+
+    private static void check(final boolean condition, final String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 }

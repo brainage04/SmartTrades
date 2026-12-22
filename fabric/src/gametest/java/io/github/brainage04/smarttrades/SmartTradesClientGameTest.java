@@ -21,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -53,123 +54,110 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                 context,
                 ClientGameTestServers.flatServerProperties(),
                 "SmartTrades visual GameTest",
+                server -> server.runOnServer(SmartTradesShowcase::buildStage),
                 server -> {
-                    try {
-                        server.runOnServer(SmartTradesShowcase::stage);
-                        ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
-                        context.waitTicks(20);
-                        SmartTradesShowcase.showMaxBook(context);
+                    ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
+                    context.waitTicks(20);
+                    SmartTradesShowcase.film(context, server);
 
-                        server.runOnServer(SmartTradesClientGameTest::openMerchantScreen);
-                        context.waitForScreen(MerchantScreen.class);
-                        context.waitFor(
-                                client ->
-                                        client.player.containerMenu instanceof MerchantMenu menu
-                                                && !menu.getOffers().isEmpty());
-                        SmartTradesShowcase.captionRerollControls(context);
-                        assertMerchantControls(
-                                context,
-                                CONTROL_LABELS,
-                                "Expected both SmartTrades controls in the trading screen.");
-                        final AtomicBoolean serverState = new AtomicBoolean();
-                        context.clickScreenButton("Toggle filter");
-                        waitForServerCondition(
-                                context,
-                                "Filter button must add protection",
-                                () -> {
-                                    server.runOnServer(
-                                            s -> {
-                                                final ServerPlayer player =
-                                                        s.getPlayerList().getPlayers().getFirst();
+                    server.runOnServer(SmartTradesClientGameTest::openMerchantScreen);
+                    context.waitForScreen(MerchantScreen.class);
+                    context.waitFor(
+                            client ->
+                                    client.player.containerMenu instanceof MerchantMenu menu
+                                            && !menu.getOffers().isEmpty());
+                    assertMerchantControls(
+                            context,
+                            CONTROL_LABELS,
+                            "Expected both SmartTrades controls in the trading screen.");
+                    final AtomicBoolean serverState = new AtomicBoolean();
+                    context.clickScreenButton("Toggle filter");
+                    waitForServerCondition(
+                            context,
+                            "Filter button must add protection",
+                            () -> {
+                                server.runOnServer(
+                                        s -> {
+                                            final ServerPlayer player =
+                                                    s.getPlayerList().getPlayers().getFirst();
+                                            serverState.set(
+                                                    !PlayerTradeFilters.shared()
+                                                            .get(player)
+                                                            .isEmpty());
+                                        });
+                                return serverState.get();
+                            });
+                    context.clickScreenButton("Reroll trades");
+                    context.clickScreenButton("Toggle filter");
+                    waitForServerCondition(
+                            context,
+                            "Filter button must remove protection",
+                            () -> {
+                                server.runOnServer(
+                                        s ->
                                                 serverState.set(
-                                                        !PlayerTradeFilters.shared()
-                                                                .get(player)
-                                                                .isEmpty());
-                                            });
-                                    return serverState.get();
-                                });
-                        context.clickScreenButton("Reroll trades");
-                        context.clickScreenButton("Toggle filter");
-                        waitForServerCondition(
-                                context,
-                                "Filter button must remove protection",
-                                () -> {
-                                    server.runOnServer(
-                                            s ->
-                                                    serverState.set(
-                                                            PlayerTradeFilters.shared()
-                                                                    .get(
-                                                                            s.getPlayerList()
-                                                                                    .getPlayers()
-                                                                                    .getFirst())
-                                                                    .isEmpty()));
-                                    return serverState.get();
-                                });
-                        server.runOnServer(
-                                s -> {
-                                    if (librarian(s).getOffers().size() != 1) {
-                                        throw new AssertionError(
-                                                "Protected button reroll must preserve offers.");
-                                    }
-                                });
-                        context.clickScreenButton("Reroll trades");
-                        context.waitFor(
-                                client ->
-                                        client.player.containerMenu instanceof MerchantMenu menu
-                                                && menu.getOffers().size() > 1);
-                        ClientGameTestCommands.awaitChat(
-                                context, "[SmartTrades] Villager trades rerolled.");
-                        server.runOnServer(
-                                s -> {
-                                    if (librarian(s).getOffers().size() <= 1) {
-                                        throw new AssertionError(
-                                                "Reroll button must replace server offers.");
-                                    }
-                                });
+                                                        PlayerTradeFilters.shared()
+                                                                .get(
+                                                                        s.getPlayerList()
+                                                                                .getPlayers()
+                                                                                .getFirst())
+                                                                .isEmpty()));
+                                return serverState.get();
+                            });
+                    server.runOnServer(
+                            s -> {
+                                if (SmartTradesShowcase.villager(s).getOffers().size() != 1) {
+                                    throw new AssertionError(
+                                            "Protected button reroll must preserve offers.");
+                                }
+                            });
+                    context.clickScreenButton("Reroll trades");
+                    context.waitFor(
+                            client ->
+                                    client.player.containerMenu instanceof MerchantMenu menu
+                                            && menu.getOffers().size() > 1);
+                    ClientGameTestCommands.awaitChat(
+                            context, "[SmartTrades] Villager trades rerolled.");
+                    server.runOnServer(
+                            s -> {
+                                if (SmartTradesShowcase.villager(s).getOffers().size() <= 1) {
+                                    throw new AssertionError(
+                                            "Reroll button must replace server offers.");
+                                }
+                            });
 
-                        SmartTradesShowcase.showMaxEquipment(context);
+                    final Runnable openOnServer =
+                            () -> server.runOnServer(SmartTradesClientGameTest::openMerchantScreen);
+                    sendCommandTree(context, commandTree("reroll"));
+                    reopenMerchantScreen(context, openOnServer);
+                    assertMerchantControls(
+                            context,
+                            List.of("Reroll trades"),
+                            "Without filter toggle in the command tree, only Reroll trades"
+                                    + " must be shown.");
 
-                        final Runnable openOnServer =
-                                () ->
-                                        server.runOnServer(
-                                                SmartTradesClientGameTest::openMerchantScreen);
-                        sendCommandTree(context, commandTree("reroll"));
-                        reopenMerchantScreen(context, openOnServer);
-                        assertMerchantControls(
-                                context,
-                                List.of("Reroll trades"),
-                                "Without filter toggle in the command tree, only Reroll trades"
-                                        + " must be shown.");
+                    sendCommandTree(context, commandTree("filter", "toggle"));
+                    reopenMerchantScreen(context, openOnServer);
+                    assertMerchantControls(
+                            context,
+                            List.of("Toggle filter"),
+                            "Without reroll in the command tree, only Toggle filter must be"
+                                    + " shown.");
 
-                        sendCommandTree(context, commandTree("filter", "toggle"));
-                        reopenMerchantScreen(context, openOnServer);
-                        assertMerchantControls(
-                                context,
-                                List.of("Toggle filter"),
-                                "Without reroll in the command tree, only Toggle filter must be"
-                                        + " shown.");
-
-                        sendCommandTree(context, commandTree("reroll"));
-                        context.waitTick();
-                        assertMerchantControls(
-                                context,
-                                List.of("Reroll trades"),
-                                "The controls must follow a permission change while trading.");
-                        sendCommandTree(context, new RootCommandNode<>());
-                        reopenMerchantScreen(context, openOnServer);
-                        assertMerchantControls(
-                                context,
-                                List.of(),
-                                "A server without the smarttrades command must not get"
-                                        + " the trading-screen controls.");
-                    } finally {
-                        server.runOnServer(SmartTradesShowcase::cleanup);
-                    }
+                    sendCommandTree(context, commandTree("reroll"));
+                    context.waitTick();
+                    assertMerchantControls(
+                            context,
+                            List.of("Reroll trades"),
+                            "The controls must follow a permission change while trading.");
+                    sendCommandTree(context, new RootCommandNode<>());
+                    reopenMerchantScreen(context, openOnServer);
+                    assertMerchantControls(
+                            context,
+                            List.of(),
+                            "A server without the smarttrades command must not get"
+                                    + " the trading-screen controls.");
                 });
-    }
-
-    private static Villager librarian(final MinecraftServer server) {
-        return (Villager) server.overworld().getEntity(SmartTradesShowcase.librarianId());
     }
 
     private static void waitForServerCondition(
@@ -188,15 +176,11 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
     private static void openMerchantScreen(final MinecraftServer server) {
         final ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         player.closeContainer();
-        final Villager librarian = librarian(server);
+        final Villager librarian = SmartTradesShowcase.villager(server);
         final MerchantOffers offers = new MerchantOffers();
         offers.add(
                 new MerchantOffer(
-                        new ItemCost(Items.EMERALD),
-                        player.getInventory().getItem(0).copy(),
-                        1,
-                        1,
-                        0.0F));
+                        new ItemCost(Items.EMERALD), new ItemStack(Items.BOOK), 1, 1, 0.0F));
         librarian.setOffers(offers);
         librarian.setTradingPlayer(player);
         librarian.openTradingScreen(player, librarian.getDisplayName(), 1);
