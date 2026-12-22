@@ -187,35 +187,33 @@ public final class SmartTradesCommands {
             final String changedFallback,
             final String unchangedFallback,
             final TradeFilter filter) {
-        if (change.changed() && !change.saved()) {
-            return unsaved(source, changedFallback, filter.description().getString());
-        }
         return report(
                 source,
-                change.changed(),
+                change,
                 Component.translatableWithFallback(
                         "smarttrades.filter." + (change.changed() ? changedKey : unchangedKey),
                         change.changed() ? changedFallback : unchangedFallback,
-                        filter.description()));
+                        filter.description(source.registryAccess())));
     }
 
     private static int report(
-            final CommandSourceStack source, final boolean changed, final Component message) {
-        if (changed) {
+            final CommandSourceStack source,
+            final PlayerTradeFilters.Change change,
+            final Component message) {
+        if (!change.changed()) {
+            SmartTrades.FEEDBACK.neutral(source, message);
+            return 0;
+        }
+        if (change.saved()) {
             return SmartTrades.FEEDBACK.success(source, message, false);
         }
-        SmartTrades.FEEDBACK.neutral(source, message);
-        return 0;
-    }
-
-    private static int unsaved(
-            final CommandSourceStack source, final String changedFallback, final String filter) {
-        final String change = changedFallback.formatted(filter);
         return SmartTrades.FEEDBACK.failure(
                 source,
-                "%s for this session, but %s could not be saved.",
-                change.substring(0, change.length() - 1),
-                PlayerTradeFilters.FILE_NAME);
+                Component.translatableWithFallback(
+                        "smarttrades.filter.unsaved",
+                        "%s This lasts for this session only, because %s could not be saved.",
+                        message,
+                        PlayerTradeFilters.FILE_NAME));
     }
 
     private static int list(final CommandSourceStack source)
@@ -223,11 +221,11 @@ public final class SmartTradesCommands {
         final List<TradeFilter> filters =
                 PlayerTradeFilters.shared().get(source.getPlayerOrException());
         if (filters.isEmpty()) {
-            return report(
+            SmartTrades.FEEDBACK.neutral(
                     source,
-                    false,
                     Component.translatableWithFallback(
                             "smarttrades.filter.empty", "You have no protected villager trades."));
+            return 0;
         }
         SmartTrades.FEEDBACK.neutral(
                 source,
@@ -240,7 +238,9 @@ public final class SmartTradesCommands {
                         SmartTrades.FEEDBACK.neutral(
                                 source,
                                 Component.translatableWithFallback(
-                                        "smarttrades.filter.entry", "- %s", filter.description())));
+                                        "smarttrades.filter.entry",
+                                        "- %s",
+                                        filter.description(source.registryAccess()))));
         return filters.size();
     }
 
@@ -248,15 +248,9 @@ public final class SmartTradesCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final ServerPlayer player = source.getPlayerOrException();
         final PlayerTradeFilters.Change change = PlayerTradeFilters.shared().clear(player);
-        if (change.changed() && !change.saved()) {
-            return SmartTrades.FEEDBACK.failure(
-                    source,
-                    "Cleared all protected villager trades for this session, but %s could not be saved.",
-                    PlayerTradeFilters.FILE_NAME);
-        }
         return report(
                 source,
-                change.changed(),
+                change,
                 Component.translatableWithFallback(
                         change.changed()
                                 ? "smarttrades.filter.cleared"

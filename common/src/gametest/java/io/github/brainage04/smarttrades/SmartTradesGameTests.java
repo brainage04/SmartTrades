@@ -701,10 +701,10 @@ public final class SmartTradesGameTests {
                 allSwords.matches(sword), "Item-only filters must also match enchanted outputs");
         helper.assertTrue(
                 swordFilter
-                        .description()
+                        .description(helper.getLevel().registryAccess())
                         .getString()
-                        .equals("minecraft:diamond_sword with minecraft:mending"),
-                "Vanilla clients must receive readable fallback text");
+                        .equals("Diamond Sword (Mending)"),
+                "Messages must show names, not IDs");
         helper.succeed();
     }
 

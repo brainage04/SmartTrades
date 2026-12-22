@@ -2,10 +2,13 @@ package io.github.brainage04.smarttrades;
 
 import java.util.Optional;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -44,16 +47,25 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
         return this.item + this.enchantment.map(id -> " " + id).orElse("");
     }
 
-    public Component description() {
-        return this.enchantment
-                .<Component>map(
-                        id ->
-                                Component.translatableWithFallback(
-                                        "smarttrades.filter.enchanted",
-                                        "%s with %s",
-                                        this.item.toString(),
-                                        id.toString()))
-                .orElseGet(() -> Component.literal(this.item.toString()));
+    /** The game's own names. An ID is left only for content that is no longer installed. */
+    public Component description(final HolderLookup.Provider registries) {
+        final Component itemName =
+                BuiltInRegistries.ITEM
+                        .getOptional(this.item)
+                        .map(found -> new ItemStack(found).getHoverName())
+                        .orElseGet(() -> Component.literal(this.item.toString()));
+        if (this.enchantment.isEmpty()) {
+            return itemName;
+        }
+        final Identifier id = this.enchantment.get();
+        final Component enchantmentName =
+                registries
+                        .lookupOrThrow(Registries.ENCHANTMENT)
+                        .get(ResourceKey.create(Registries.ENCHANTMENT, id))
+                        .map(found -> found.value().description())
+                        .orElseGet(() -> Component.literal(id.toString()));
+        return Component.translatableWithFallback(
+                "smarttrades.filter.enchanted", "%s (%s)", itemName, enchantmentName);
     }
 
     private static Optional<Identifier> firstEnchantment(final ItemEnchantments enchantments) {
