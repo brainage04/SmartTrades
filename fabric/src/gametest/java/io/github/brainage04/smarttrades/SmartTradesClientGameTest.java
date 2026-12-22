@@ -52,7 +52,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
     public void runTest(final ClientGameTestContext context) {
         ClientGameTestServers.withDedicatedServer(
                 context,
-                ClientGameTestServers.flatServerProperties(),
+                SmartTradesShowcase.serverProperties(ClientGameTestServers.flatServerProperties()),
                 "SmartTrades visual GameTest",
                 server -> server.runOnServer(SmartTradesShowcase::buildStage),
                 server -> {

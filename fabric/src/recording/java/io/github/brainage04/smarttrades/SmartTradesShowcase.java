@@ -9,6 +9,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -70,12 +71,18 @@ public final class SmartTradesShowcase {
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final int TIMEOUT_TICKS = 100;
+    private static final int VIEW_DISTANCE = 12;
     private static final int MAX_SEED = 200_000;
 
     private static final String BOOKS = "max_enchanted_book_trades";
     private static final String ITEMS = "max_enchanted_item_trades";
 
     private SmartTradesShowcase() {}
+
+    public static Properties serverProperties(final Properties properties) {
+        properties.setProperty("view-distance", Integer.toString(VIEW_DISTANCE));
+        return properties;
+    }
 
     /** Builds the floor before the client joins. */
     public static void buildStage(final MinecraftServer server) {
@@ -98,6 +105,14 @@ public final class SmartTradesShowcase {
 
     public static void film(
             final ClientGameTestContext context, final TestDedicatedServerContext server) {
+        ClientGameTestStages.allowSettingForTake(
+                context, "renderDistance", "the floor must reach the edge of the picture");
+        context.runOnClient(
+                client -> {
+                    client.options.renderDistance().set(VIEW_DISTANCE);
+                    // The server sends chunks only out to the distance the client last told it.
+                    client.options.broadcastOptions();
+                });
         server.runOnServer(s -> command(s, "op " + player(s).getScoreboardName()));
         final long sharpness =
                 server.computeOnServer(
@@ -382,8 +397,7 @@ public final class SmartTradesShowcase {
                             player.getInventory().setItem(0, new ItemStack(Items.EMERALD));
                             player.teleportTo(
                                     level, STAND.x, STAND.y, STAND.z, Set.of(), NORTH, 0.0F, true);
-                            final Villager villager =
-                                    villager(level, profession, professionLevel);
+                            final Villager villager = villager(level, profession, professionLevel);
                             level.addFreshEntity(villager);
                             return villager.getId();
                         });
@@ -395,7 +409,7 @@ public final class SmartTradesShowcase {
                 LOAD_TIMEOUT_TICKS);
         ClientGameTestPlayerActions.lookAt(context, VILLAGER.add(0.0D, VILLAGER_CHEST, 0.0D));
         ClientGameTestCommands.clearChat(context);
-        ClientGameTestWaits.waitForRenderSettled(context, 2, LOAD_TIMEOUT_TICKS);
+        ClientGameTestWaits.waitForWholeView(context, 2, LOAD_TIMEOUT_TICKS);
         ClientGameTestPlayerActions.requireLookingAtEntity(context, id);
     }
 
