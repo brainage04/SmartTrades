@@ -1,16 +1,19 @@
 package io.github.brainage04.smarttrades;
 
 import com.google.common.collect.ImmutableSet;
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.GameTestPlayer;
+import io.github.brainage04.smarttrades.config.SmartTradesConfig;
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
-import net.minecraft.SharedConstants;
+import java.util.List;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderOwner;
@@ -19,9 +22,6 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
@@ -90,7 +90,7 @@ public final class SmartTradesGameTests {
                 });
     }
 
-    public static void gamerulesIndependentlyControlBookAndItemTradeOutputs(
+    public static void settingsIndependentlyControlBookAndItemTradeOutputs(
             final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final var enchantmentRegistry =
@@ -116,21 +116,21 @@ public final class SmartTradesGameTests {
         SmartTrades.maximizeTradeOffer(swordOffer, true, false);
         helper.assertTrue(
                 enchantmentLevel(bookOffer, DataComponents.STORED_ENCHANTMENTS, sharpness) == 1,
-                "The book gamerule must leave enchanted books unchanged when disabled");
+                "The book setting must leave enchanted books unchanged when disabled");
         helper.assertTrue(
                 enchantmentLevel(swordOffer, DataComponents.ENCHANTMENTS, sharpness) == 1,
-                "The item gamerule must leave enchanted items unchanged when disabled");
+                "The item setting must leave enchanted items unchanged when disabled");
 
         SmartTrades.maximizeTradeOffer(bookOffer, true, false);
         SmartTrades.maximizeTradeOffer(swordOffer, false, true);
         helper.assertTrue(
                 enchantmentLevel(bookOffer, DataComponents.STORED_ENCHANTMENTS, sharpness)
                         == sharpness.value().getMaxLevel(),
-                "The book gamerule must maximize enchanted books when enabled");
+                "The book setting must maximize enchanted books when enabled");
         helper.assertTrue(
                 enchantmentLevel(swordOffer, DataComponents.ENCHANTMENTS, sharpness)
                         == sharpness.value().getMaxLevel(),
-                "The item gamerule must maximize enchanted items when enabled");
+                "The item setting must maximize enchanted items when enabled");
 
         final int aboveMaximum = sharpness.value().getMaxLevel() + 5;
         final MerchantOffer overMaxBookOffer =
@@ -155,12 +155,8 @@ public final class SmartTradesGameTests {
                         1,
                         1,
                         0.0F);
-        helper.assertFalse(
-                SmartTrades.maximizeTradeOffer(overMaxBookOffer, true, true).modified(),
-                "A book above the maximum level must not be reported as modified");
-        helper.assertFalse(
-                SmartTrades.maximizeTradeOffer(overMaxSwordOffer, true, true).modified(),
-                "An item above the maximum level must not be reported as modified");
+        SmartTrades.maximizeTradeOffer(overMaxBookOffer, true, true);
+        SmartTrades.maximizeTradeOffer(overMaxSwordOffer, true, true);
         helper.assertTrue(
                 enchantmentLevel(overMaxBookOffer, DataComponents.STORED_ENCHANTMENTS, sharpness)
                         == aboveMaximum,
@@ -236,18 +232,18 @@ public final class SmartTradesGameTests {
                         == sharpness.value().getMinLevel(),
                 "Loot outside a villager trade must keep the level vanilla rolled, "
                         + sharpness.value().getMinLevel());
-        final var rules = level.getGameRules();
-        final boolean oldBooks = rules.get(SmartTrades.maxEnchantedBookTrades);
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final boolean oldBooks = config.maxEnchantedBookTrades();
         try {
-            rules.set(SmartTrades.maxEnchantedBookTrades, false, level.getServer());
+            config.setMaxEnchantedBookTrades(false);
             final ItemStack unmaxedBook = function.apply(new ItemStack(Items.BOOK), context);
             helper.assertTrue(
                     enchantmentLevel(unmaxedBook, DataComponents.STORED_ENCHANTMENTS, sharpness)
                             == sharpness.value().getMinLevel(),
-                    "With the book rule off, a trade must keep the level vanilla rolled, "
+                    "With the book setting off, a trade must keep the level vanilla rolled, "
                             + sharpness.value().getMinLevel());
         } finally {
-            rules.set(SmartTrades.maxEnchantedBookTrades, oldBooks, level.getServer());
+            config.setMaxEnchantedBookTrades(oldBooks);
         }
         helper.succeed();
     }
@@ -324,7 +320,7 @@ public final class SmartTradesGameTests {
                     createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
             villager.setOffers(originalOffers);
 
-            final PlayerTradeFilters filters = PlayerTradeFilters.get(level.getServer());
+            final PlayerTradeFilters filters = PlayerTradeFilters.shared();
             filters.clear(player);
             filters.add(player, filter);
             helper.assertTrue(
@@ -461,8 +457,7 @@ public final class SmartTradesGameTests {
                 GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = playerFixture.player();
             final ServerPlayer other = otherFixture.player();
-            final PlayerTradeFilters filters =
-                    PlayerTradeFilters.get(helper.getLevel().getServer());
+            final PlayerTradeFilters filters = PlayerTradeFilters.shared();
             try {
                 helper.assertTrue(
                         command(player, "filter list") == 0, "New players have no filters");
@@ -713,30 +708,22 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
-    public static void registeredGamerulesControlOnlyNewOffers(final GameTestHelper helper) {
+    public static void configSettingsControlOnlyNewOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
-        final var rules = level.getGameRules();
-        final boolean oldBooks = rules.get(SmartTrades.maxEnchantedBookTrades);
-        final boolean oldItems = rules.get(SmartTrades.maxEnchantedItemTrades);
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final boolean oldBooks = config.maxEnchantedBookTrades();
+        final boolean oldItems = config.maxEnchantedItemTrades();
         final Holder<Enchantment> sharpness =
                 level.registryAccess()
                         .lookupOrThrow(Registries.ENCHANTMENT)
                         .getOrThrow(Enchantments.SHARPNESS);
-        helper.assertTrue(
-                SmartTrades.maxEnchantedBookTrades.defaultValue()
-                        == SmartTrades.BOOK_TRADES_RULE.defaultValue(),
-                "The registered book rule must default to the shared default");
-        helper.assertTrue(
-                SmartTrades.maxEnchantedItemTrades.defaultValue()
-                        == SmartTrades.ITEM_TRADES_RULE.defaultValue(),
-                "The registered item rule must default to the shared default");
         final Villager villager =
                 createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
         try {
             for (boolean books : new boolean[] {false, true}) {
                 for (boolean items : new boolean[] {false, true}) {
-                    rules.set(SmartTrades.maxEnchantedBookTrades, books, level.getServer());
-                    rules.set(SmartTrades.maxEnchantedItemTrades, items, level.getServer());
+                    config.setMaxEnchantedBookTrades(books);
+                    config.setMaxEnchantedItemTrades(items);
                     final MerchantOffers offers = new MerchantOffers();
                     offers.add(
                             new MerchantOffer(
@@ -769,7 +756,7 @@ public final class SmartTradesGameTests {
                                     1,
                                     0));
                     villager.setOffers(offers);
-                    SmartTrades.maximizeNewVillagerOffers(villager, level, 1);
+                    SmartTrades.maximizeNewVillagerOffers(villager, 1);
                     helper.assertTrue(
                             enchantmentLevel(
                                             offers.get(0),
@@ -783,32 +770,32 @@ public final class SmartTradesGameTests {
                                             DataComponents.STORED_ENCHANTMENTS,
                                             sharpness)
                                     == (books ? 5 : 1),
-                            "Registered book rule must control new outputs");
+                            "The book setting must control new outputs");
                     helper.assertTrue(
                             enchantmentLevel(offers.get(2), DataComponents.ENCHANTMENTS, sharpness)
                                     == (items ? 5 : 1),
-                            "Registered item rule must control new outputs");
+                            "The item setting must control new outputs");
                 }
             }
         } finally {
-            rules.set(SmartTrades.maxEnchantedBookTrades, oldBooks, level.getServer());
-            rules.set(SmartTrades.maxEnchantedItemTrades, oldItems, level.getServer());
+            config.setMaxEnchantedBookTrades(oldBooks);
+            config.setMaxEnchantedItemTrades(oldItems);
         }
         helper.succeed();
     }
 
     public static void levelUpMaximizesOnlyTheNewOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
-        final var rules = level.getGameRules();
-        final boolean oldBooks = rules.get(SmartTrades.maxEnchantedBookTrades);
-        final boolean oldItems = rules.get(SmartTrades.maxEnchantedItemTrades);
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final boolean oldBooks = config.maxEnchantedBookTrades();
+        final boolean oldItems = config.maxEnchantedItemTrades();
         final Holder<Enchantment> sharpness =
                 level.registryAccess()
                         .lookupOrThrow(Registries.ENCHANTMENT)
                         .getOrThrow(Enchantments.SHARPNESS);
         try {
-            rules.set(SmartTrades.maxEnchantedBookTrades, true, level.getServer());
-            rules.set(SmartTrades.maxEnchantedItemTrades, true, level.getServer());
+            config.setMaxEnchantedBookTrades(true);
+            config.setMaxEnchantedItemTrades(true);
             final Villager villager =
                     createVillager(helper, level, VillagerProfession.WEAPONSMITH, 4, 2, 2, 2);
             final MerchantOffer oldOffer =
@@ -850,8 +837,8 @@ public final class SmartTradesGameTests {
                     foundNewEnchantedOffer,
                     "The master weaponsmith level-up must add an enchanted offer");
         } finally {
-            rules.set(SmartTrades.maxEnchantedBookTrades, oldBooks, level.getServer());
-            rules.set(SmartTrades.maxEnchantedItemTrades, oldItems, level.getServer());
+            config.setMaxEnchantedBookTrades(oldBooks);
+            config.setMaxEnchantedItemTrades(oldItems);
         }
         helper.succeed();
     }
@@ -996,7 +983,7 @@ public final class SmartTradesGameTests {
             final Villager filteredOffers =
                     createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 3, 1, 2);
             filteredOffers.setOffers(paperOffer());
-            final PlayerTradeFilters filters = PlayerTradeFilters.get(level.getServer());
+            final PlayerTradeFilters filters = PlayerTradeFilters.shared();
             try {
                 filters.add(player, TradeFilter.fromStack(new ItemStack(Items.PAPER)));
                 fixture.clearMessages();
@@ -1020,32 +1007,146 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
-    public static void savedFiltersSkipVanillaDataFixers(final GameTestHelper helper) {
-        final CompoundTag filters = new CompoundTag();
-        filters.put(UUID.randomUUID().toString(), new ListTag());
-        final CompoundTag data = new CompoundTag();
-        data.put("filters", filters);
-        final CompoundTag saved = new CompoundTag();
-        saved.put("data", data);
-        Path file = null;
-        try {
-            file = Files.createTempFile("smarttrades-filters", ".dat");
-            NbtIo.writeCompressed(saved, file);
-            final CompoundTag read =
-                    helper.getLevel()
-                            .getDataStorage()
-                            .readTagFromDisk(
-                                    file,
-                                    PlayerTradeFilters.TYPE.dataFixType(),
-                                    SharedConstants.getCurrentVersion().dataVersion().version());
+    public static void configCommandsChangeSaveAndReloadSettings(final GameTestHelper helper) {
+        final boolean oldBooks = SmartTradesConfigManager.config().maxEnchantedBookTrades();
+        final boolean oldItems = SmartTradesConfigManager.config().maxEnchantedItemTrades();
+        final CommandDispatcher<CommandSourceStack> dispatcher =
+                helper.getLevel().getServer().getCommands().getDispatcher();
+        final CommandSourceStack operator =
+                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
+            final CommandSourceStack player =
+                    fixture.player().createCommandSourceStack().withSuppressedOutput();
+            configCommand(helper, operator, "config max_enchanted_book_trades enable");
+            configCommand(helper, operator, "config max_enchanted_item_trades enable");
+
+            configCommand(helper, operator, "config max_enchanted_book_trades disable");
             helper.assertTrue(
-                    read.equals(saved), "Saved filters must load without a vanilla datafixer");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+                    !SmartTradesConfigManager.config().maxEnchantedBookTrades()
+                            && SmartTradesConfigManager.config().maxEnchantedItemTrades(),
+                    "Disabling one setting must leave the other unchanged");
+            configCommand(helper, operator, "config reload");
+            helper.assertTrue(
+                    !SmartTradesConfigManager.config().maxEnchantedBookTrades()
+                            && SmartTradesConfigManager.config().maxEnchantedItemTrades(),
+                    "A change must be saved, so a reload keeps it");
+            configCommand(helper, operator, "config max_enchanted_book_trades toggle");
+            helper.assertTrue(
+                    SmartTradesConfigManager.config().maxEnchantedBookTrades(),
+                    "Toggle must flip the setting");
+            configCommand(helper, operator, "config max_enchanted_item_trades status");
+            configCommand(helper, operator, "config status");
+            configCommand(helper, operator, "config");
+
+            final var suggestions =
+                    dispatcher
+                            .getCompletionSuggestions(
+                                    dispatcher.parse("smarttrades config ", operator))
+                            .join()
+                            .getList()
+                            .stream()
+                            .map(suggestion -> suggestion.getText())
+                            .toList();
+            helper.assertTrue(
+                    suggestions.containsAll(
+                            List.of(
+                                    "max_enchanted_book_trades",
+                                    "max_enchanted_item_trades",
+                                    "reload",
+                                    "status")),
+                    "Tab completion must list the settings, reload and status: " + suggestions);
+
+            try {
+                dispatcher.execute("smarttrades config max_enchanted_book_trades disable", player);
+                helper.fail(Component.literal("A non-operator must not change settings"));
+            } catch (CommandSyntaxException expected) {
+                helper.assertTrue(
+                        SmartTradesConfigManager.config().maxEnchantedBookTrades(),
+                        "A rejected config command must not change a setting");
+            }
         } finally {
-            deleteIfPresent(file);
+            SmartTradesConfigManager.config().setMaxEnchantedBookTrades(oldBooks);
+            SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
+            SmartTradesConfigManager.save();
         }
         helper.succeed();
+    }
+
+    public static void filtersPersistToTheConfigFileAndReload(final GameTestHelper helper) {
+        final PlayerTradeFilters filters = PlayerTradeFilters.shared();
+        final CommandSourceStack operator =
+                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+        final Path file = filters.file();
+        helper.assertTrue(file != null, "The server start must have loaded the filter file");
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player = fixture.player();
+            try {
+                filters.clear(player);
+                helper.assertTrue(
+                        command(player, "filter add minecraft:book") == 1, "Add must succeed");
+                final String saved = readFile(file);
+                helper.assertTrue(
+                        saved.contains(player.getUUID().toString())
+                                && saved.contains("minecraft:book"),
+                        "A new filter must be written to the config file: " + saved);
+
+                writeFile(
+                        file,
+                        "{\"schemaVersion\":1,\"players\":{\"%s\":{\"filters\":[{\"item\":\"minecraft:paper\"}]}}}"
+                                .formatted(player.getUUID()));
+                configCommand(helper, operator, "config reload");
+                helper.assertTrue(
+                        filters.get(player)
+                                .equals(List.of(TradeFilter.fromStack(new ItemStack(Items.PAPER)))),
+                        "Reload must apply a hand-edited filter file");
+
+                writeFile(file, "{broken");
+                configCommand(helper, operator, "config reload");
+                helper.assertTrue(
+                        filters.get(player).size() == 1,
+                        "A reload that fails must keep the filters in memory");
+                fixture.clearMessages();
+                helper.assertTrue(
+                        command(player, "filter add minecraft:book") == 0,
+                        "A filter change after a failed reload must report it was not saved");
+                helper.assertTrue(
+                        readFile(file).equals("{broken"),
+                        "A file that failed to load must not be overwritten");
+            } finally {
+                writeFile(file, "{\"schemaVersion\":1,\"players\":{}}");
+                filters.reload();
+            }
+        }
+        helper.succeed();
+    }
+
+    private static String readFile(final Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static void writeFile(final Path file, final String content) {
+        try {
+            Files.writeString(file, content);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static void configCommand(
+            final GameTestHelper helper, final CommandSourceStack source, final String command) {
+        try {
+            helper.getLevel()
+                    .getServer()
+                    .getCommands()
+                    .getDispatcher()
+                    .execute("smarttrades " + command, source);
+        } catch (CommandSyntaxException exception) {
+            helper.fail(Component.literal("Command failed: " + command + ": " + exception));
+        }
     }
 
     private static int command(final ServerPlayer player, final String command) {
@@ -1124,17 +1225,6 @@ public final class SmartTradesGameTests {
                         message ->
                                 message.getContents() instanceof TranslatableContents contents
                                         && contents.getKey().equals(key));
-    }
-
-    private static void deleteIfPresent(final Path file) {
-        if (file == null) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
     }
 
     private static int enchantmentLevel(

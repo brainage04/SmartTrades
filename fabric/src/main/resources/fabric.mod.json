@@ -27,6 +27,7 @@
 		"fabricloader": ">=0.19.5",
 		"minecraft": "~${minecraft_version}",
 		"java": ">=${java_version}",
-		"fabric-api": "*"
+		"fabric-api": "*",
+		"brainagelib": ">=${brainagelib_version} <4.0.0"
 	}
 }

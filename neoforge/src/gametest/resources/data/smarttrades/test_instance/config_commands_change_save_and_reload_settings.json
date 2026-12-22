@@ -1,7 +1,7 @@
 {
   "environment": "minecraft:default",
   "structure": "minecraftmodconventions:empty",
-  "max_ticks": 20,
+  "max_ticks": 40,
   "type": "minecraft:function",
-  "function": "smarttrades:gamerules_independently_control_trade_outputs"
+  "function": "smarttrades:config_commands_change_save_and_reload_settings"
 }

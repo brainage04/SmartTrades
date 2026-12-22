@@ -8,5 +8,10 @@
   "additional_categories": [
     "economy"
   ],
+  "dependency_overrides": {
+    "brainagelib": {
+      "project_slug": "brainage-lib"
+    }
+  },
   "wiki_url": "https://github.com/brainage04/SmartTrades#readme"
 }

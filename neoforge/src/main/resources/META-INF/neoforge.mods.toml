@@ -28,3 +28,10 @@ type="required"
 versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
+
+[[dependencies.smarttrades]]
+modId="brainagelib"
+type="required"
+versionRange="[${brainagelib_version},4.0.0)"
+ordering="AFTER"
+side="BOTH"

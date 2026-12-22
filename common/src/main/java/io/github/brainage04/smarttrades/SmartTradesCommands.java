@@ -3,6 +3,8 @@ package io.github.brainage04.smarttrades;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import io.github.brainage04.brainagelib.feedback.ModFeedback;
+import io.github.brainage04.brainagelib.help.HelpPage;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -28,6 +30,15 @@ public final class SmartTradesCommands {
     private static final String ITEM_ARGUMENT = "item";
     private static final String ENCHANTMENT_ARGUMENT = "enchantment";
 
+    private static final ModFeedback FEEDBACK = ModFeedback.create(SmartTrades.MOD_NAME);
+    private static final HelpPage HELP =
+            HelpPage.create(FEEDBACK, ROOT_LITERAL)
+                    .line("/smarttrades reroll – reroll the villager you are trading with")
+                    .line(
+                            "/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
+                    .line("/smarttrades filter <list|clear> – show or clear your protected trades")
+                    .line("/smarttrades config – operator-only settings");
+
     private SmartTradesCommands() {}
 
     public static boolean isAvailable(
@@ -36,8 +47,10 @@ public final class SmartTradesCommands {
     }
 
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
+        HELP.register(dispatcher);
         dispatcher.register(
                 Commands.literal(ROOT_LITERAL)
+                        .then(SmartTradesConfigCommand.node())
                         .then(
                                 Commands.literal(REROLL_LITERAL)
                                         .executes(
@@ -144,64 +157,66 @@ public final class SmartTradesCommands {
         }
 
         final TradeFilter filter = new TradeFilter(item, enchantment);
-        final PlayerTradeFilters filters = PlayerTradeFilters.get(source.getServer());
-        return switch (mutation) {
-            case ADD ->
-                    changed(
-                            source,
-                            filters.add(player, filter),
-                            "added",
-                            "already_added",
-                            "Protected %s.",
-                            "Already protected %s.",
-                            filter);
-            case REMOVE ->
-                    changed(
-                            source,
-                            filters.remove(player, filter),
-                            "removed",
-                            "not_found",
-                            "Removed protection for %s.",
-                            "No protection existed for %s.",
-                            filter);
-            case TOGGLE -> {
-                final boolean added = filters.toggle(player, filter);
-                source.sendSuccess(
-                        () ->
-                                Component.translatableWithFallback(
-                                        added
-                                                ? "smarttrades.filter.added"
-                                                : "smarttrades.filter.removed",
-                                        added ? "Protected %s." : "Removed protection for %s.",
-                                        filter.description()),
-                        false);
-                yield 1;
+        final PlayerTradeFilters filters = PlayerTradeFilters.shared();
+        if (mutation != EnumMutation.ADD) {
+            final PlayerTradeFilters.Change removed = filters.remove(player, filter);
+            if (mutation == EnumMutation.REMOVE || removed.changed()) {
+                return changed(
+                        source,
+                        removed,
+                        "removed",
+                        "not_found",
+                        "Removed protection for %s.",
+                        "No protection existed for %s.",
+                        filter);
             }
-        };
+        }
+        return changed(
+                source,
+                filters.add(player, filter),
+                "added",
+                "already_added",
+                "Protected %s.",
+                "Already protected %s.",
+                filter);
     }
 
     private static int changed(
             final CommandSourceStack source,
-            final boolean changed,
+            final PlayerTradeFilters.Change change,
             final String changedKey,
             final String unchangedKey,
             final String changedFallback,
             final String unchangedFallback,
             final TradeFilter filter) {
+        if (change.changed() && !change.saved()) {
+            return unsaved(source, changedFallback, filter.description().getString());
+        }
         source.sendSuccess(
                 () ->
                         Component.translatableWithFallback(
-                                "smarttrades.filter." + (changed ? changedKey : unchangedKey),
-                                changed ? changedFallback : unchangedFallback,
+                                "smarttrades.filter."
+                                        + (change.changed() ? changedKey : unchangedKey),
+                                change.changed() ? changedFallback : unchangedFallback,
                                 filter.description()),
                 false);
-        return changed ? 1 : 0;
+        return change.changed() ? 1 : 0;
+    }
+
+    private static int unsaved(
+            final CommandSourceStack source, final String changedFallback, final String filter) {
+        final String change = changedFallback.formatted(filter);
+        return FEEDBACK.failure(
+                source,
+                "%s for this session, but %s could not be saved.",
+                change.substring(0, change.length() - 1),
+                PlayerTradeFilters.FILE_NAME);
     }
 
     private static int list(final CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final List<TradeFilter> filters =
-                PlayerTradeFilters.get(source.getServer()).get(source.getPlayerOrException());
+                PlayerTradeFilters.shared().get(source.getPlayerOrException());
         if (filters.isEmpty()) {
             source.sendSuccess(
                     () ->
@@ -233,16 +248,24 @@ public final class SmartTradesCommands {
     private static int clear(final CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final ServerPlayer player = source.getPlayerOrException();
-        final boolean changed = PlayerTradeFilters.get(source.getServer()).clear(player);
+        final PlayerTradeFilters.Change change = PlayerTradeFilters.shared().clear(player);
+        if (change.changed() && !change.saved()) {
+            return FEEDBACK.failure(
+                    source,
+                    "Cleared all protected villager trades for this session, but %s could not be saved.",
+                    PlayerTradeFilters.FILE_NAME);
+        }
         source.sendSuccess(
                 () ->
                         Component.translatableWithFallback(
-                                changed ? "smarttrades.filter.cleared" : "smarttrades.filter.empty",
-                                changed
+                                change.changed()
+                                        ? "smarttrades.filter.cleared"
+                                        : "smarttrades.filter.empty",
+                                change.changed()
                                         ? "Cleared all protected villager trades."
                                         : "You have no protected villager trades."),
                 false);
-        return changed ? 1 : 0;
+        return change.changed() ? 1 : 0;
     }
 
     private enum EnumMutation {

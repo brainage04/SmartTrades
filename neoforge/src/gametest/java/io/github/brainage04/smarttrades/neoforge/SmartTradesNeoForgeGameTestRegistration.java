@@ -34,8 +34,8 @@ public final class SmartTradesNeoForgeGameTestRegistration {
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 Identifier.fromNamespaceAndPath(
-                        SmartTrades.MOD_ID, "gamerules_independently_control_trade_outputs"),
-                () -> SmartTradesGameTests::gamerulesIndependentlyControlBookAndItemTradeOutputs);
+                        SmartTrades.MOD_ID, "settings_independently_control_trade_outputs"),
+                () -> SmartTradesGameTests::settingsIndependentlyControlBookAndItemTradeOutputs);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 Identifier.fromNamespaceAndPath(
@@ -55,8 +55,8 @@ public final class SmartTradesNeoForgeGameTestRegistration {
                 () -> SmartTradesGameTests::filtersMatchBothEnchantmentComponents);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                SmartTrades.of("registered_gamerules_control_only_new_offers"),
-                () -> SmartTradesGameTests::registeredGamerulesControlOnlyNewOffers);
+                SmartTrades.of("config_settings_control_only_new_offers"),
+                () -> SmartTradesGameTests::configSettingsControlOnlyNewOffers);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 SmartTrades.of("reroll_recalculates_open_merchant_result"),
@@ -91,7 +91,11 @@ public final class SmartTradesNeoForgeGameTestRegistration {
                 () -> SmartTradesGameTests::sneakClickOnUnrerollableVillagerOpensTrading);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                SmartTrades.of("saved_filters_skip_vanilla_data_fixers"),
-                () -> SmartTradesGameTests::savedFiltersSkipVanillaDataFixers);
+                SmartTrades.of("filters_persist_to_the_config_file_and_reload"),
+                () -> SmartTradesGameTests::filtersPersistToTheConfigFileAndReload);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                SmartTrades.of("config_commands_change_save_and_reload_settings"),
+                () -> SmartTradesGameTests::configCommandsChangeSaveAndReloadSettings);
     }
 }

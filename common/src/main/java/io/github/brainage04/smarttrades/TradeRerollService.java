@@ -45,8 +45,7 @@ public final class TradeRerollService {
         }
         // A refusal still sends its reason, as it did before the refusal earned a trading screen.
         if (reroll(serverPlayer, villager, true)) {
-            startCooldown(serverPlayer);
-            announceReroll(serverPlayer);
+            finishReroll(serverPlayer);
         } else {
             openTrading(serverPlayer, villager, hand);
         }
@@ -91,23 +90,11 @@ public final class TradeRerollService {
                             "Open a villager trading screen before using this reroll command."));
             return 0;
         }
-        if (!rerollUnlessCoolingDown(player, villager.get(), true)) {
+        if (coolingDown(player) || !reroll(player, villager.get(), true)) {
             return 0;
         }
-        announceReroll(player);
+        finishReroll(player);
         return 1;
-    }
-
-    private static boolean rerollUnlessCoolingDown(
-            final ServerPlayer player, final Villager villager, final boolean announceDenial) {
-        if (coolingDown(player)) {
-            return false;
-        }
-        final boolean rerolled = reroll(player, villager, announceDenial);
-        if (rerolled) {
-            startCooldown(player);
-        }
-        return rerolled;
     }
 
     private static boolean coolingDown(final ServerPlayer player) {
@@ -115,12 +102,9 @@ public final class TradeRerollService {
         return cooldownEnd != null && player.level().getServer().getTickCount() < cooldownEnd;
     }
 
-    private static void startCooldown(final ServerPlayer player) {
+    private static void finishReroll(final ServerPlayer player) {
         COOLDOWN_END_TICKS.put(
                 player, player.level().getServer().getTickCount() + REROLL_COOLDOWN_TICKS);
-    }
-
-    private static void announceReroll(final ServerPlayer player) {
         player.sendSystemMessage(
                 Component.translatableWithFallback(
                         "smarttrades.reroll.success", "Villager trades rerolled."));
@@ -138,7 +122,7 @@ public final class TradeRerollService {
 
         final MerchantOffers offers = villager.getOffers();
         final Optional<TradeFilter> protectedBy =
-                PlayerTradeFilters.get(player.level().getServer()).protectedBy(player, offers);
+                PlayerTradeFilters.shared().protectedBy(player, offers);
         if (protectedBy.isPresent()) {
             if (announceDenial) {
                 player.sendSystemMessage(
@@ -150,18 +134,7 @@ public final class TradeRerollService {
             return false;
         }
 
-        if (!(villager instanceof IVillagerTradeReroller reroller)) {
-            SmartTrades.LOGGER.error("Villager reroll mixin was not applied.");
-            if (announceDenial) {
-                player.sendSystemMessage(
-                        Component.translatableWithFallback(
-                                "smarttrades.reroll.unavailable",
-                                "Trade rerolling is unavailable because the server mixin did not load."));
-            }
-            return false;
-        }
-
-        reroller.smarttrades$rerollTrades(player.level());
+        ((IVillagerTradeReroller) villager).smarttrades$rerollTrades(player.level());
         if (player.containerMenu instanceof MerchantMenu menu
                 && villager.getTradingPlayer() == player) {
             menu.getSlot(0).setChanged();
