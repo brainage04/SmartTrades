@@ -211,8 +211,7 @@ public final class SmartTradesShowcase {
         arrive(context, server, profession, professionLevel);
         startStage(context, id, title, subtitle);
         if (enabled) {
-            ClientGameTestCommands.typeCommand(
-                    context, "smarttrades config " + setting + " enable", COMMAND_TICKS);
+            typeCommand(context, "smarttrades config " + setting + " enable");
             ClientGameTestCommands.awaitChat(context, setting + " is now enabled.");
         }
         roll(server, seed);
@@ -317,10 +316,7 @@ public final class SmartTradesShowcase {
         final String id = "smarttrades.protected";
         startStage(
                 context, id, "With a filter for Mending", "The reroll stops and the trades open");
-        ClientGameTestCommands.typeCommand(
-                context,
-                "smarttrades filter add minecraft:enchanted_book minecraft:mending",
-                COMMAND_TICKS);
+        typeCommand(context, "smarttrades filter add minecraft:enchanted_book minecraft:mending");
         ClientGameTestCommands.awaitChat(context, "Protected ");
         reroll(context);
         waitForTrades(context);
@@ -514,6 +510,12 @@ public final class SmartTradesShowcase {
             return merchant;
         }
         throw new AssertionError("The trading screen must be open");
+    }
+
+    /** The typed command stays up long enough to read. */
+    private static void typeCommand(final ClientGameTestContext context, final String command) {
+        ClientGameTestStages.hold(
+                () -> ClientGameTestCommands.typeCommand(context, command, COMMAND_TICKS));
     }
 
     private static void openTrades(final ClientGameTestContext context) {
