@@ -9,7 +9,8 @@
 	],
 	"contact": {
 		"homepage": "https://github.com/brainage04/SmartTrades",
-		"sources": "https://github.com/brainage04/SmartTrades"
+		"sources": "https://github.com/brainage04/SmartTrades",
+		"issues": "https://github.com/brainage04/SmartTrades/issues"
 	},
 	"license": "MIT",
 	"icon": "assets/smarttrades/icon.png",
