@@ -109,17 +109,5 @@ for size in range(4,9):
     im.alpha_composite(plus, (16-size,0))
     save('NPCAddons', 'npc-addons-plus-' + str(size), im, f'Supplied 8x8 skin face doubled; native {size}x{size} plus at top-right; final16x16.', 'Authorized supplied skin + deterministic pixel plus')
 
-# Same bubble as chat, 2x. Small overlays left/right, not a decorative background.
-im = scale(bubble)
-play = canvas(12)
-d = ImageDraw.Draw(play)
-d.polygon([(2,1),(2,10),(10,5)], fill='white')
-im.alpha_composite(play, (0,11))
-grass = load('grass_block_side')
-overlay = load('grass_block_side_overlay')
-overlay.putdata([(r*145//255,g*189//255,b*89//255,a) for r,g,b,a in overlay.get_flattened_data()])
-grass.alpha_composite(overlay)
-im.alpha_composite(grass, (16,10))
-save('TwitchPlaysMinecraft', 'twitch-plays-minecraft', im, 'SimpleTwitchChat bubble doubled; white pixel play button left; vanilla grass-block side with default grass tint right.')
 (ROOT / 'manifest.json').write_text(json.dumps({'entries': entries}, indent=2) + '\n')
 print(json.dumps([{'file': e['path'], 'size': Image.open(ROOT / Path(e['path']).name).size, 'mode': Image.open(ROOT / Path(e['path']).name).mode} for e in entries], indent=2))
