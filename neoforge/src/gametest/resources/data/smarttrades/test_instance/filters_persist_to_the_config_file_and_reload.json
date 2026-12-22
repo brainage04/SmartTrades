@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 40,
-  "type": "minecraft:function",
-  "function": "smarttrades:filters_persist_to_the_config_file_and_reload"
-}

@@ -1,5 +1,6 @@
 package io.github.brainage04.smarttrades;
 
+import io.github.brainage04.smarttrades.gametest.ServerGameTest;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -62,6 +63,7 @@ import net.minecraft.world.phys.Vec3;
 public final class SmartTradesGameTests {
     private SmartTradesGameTests() {}
 
+    @ServerGameTest(maxTicks = 40)
     public static void generatedVillagerTradesAreMaxed(final GameTestHelper helper) {
         helper.runAtTickTime(
                 1,
@@ -91,6 +93,7 @@ public final class SmartTradesGameTests {
                 });
     }
 
+    @ServerGameTest
     public static void settingsIndependentlyControlBookAndItemTradeOutputs(
             final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
@@ -169,6 +172,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void bookTradePriceFollowsTheMaxLevelFormula(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final Holder<Enchantment> sharpness =
@@ -249,6 +253,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void generatedBookTradePricesUseTheMaxLevel(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final HolderSet<Enchantment> doubleTradePrice =
@@ -298,6 +303,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollsUntradedVillagersWithoutProtectedOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
@@ -371,6 +377,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollRecalculatesOpenMerchantResult(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = fixture.player();
@@ -453,6 +460,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void filterCommandsValidateAndIsolatePlayers(final GameTestHelper helper) {
         try (GameTestPlayer playerFixture = GameTestPlayer.mock(helper);
                 GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
@@ -512,6 +520,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rejectsIneligibleVillagersAndPreservesEmeralds(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer playerFixture = GameTestPlayer.mock(helper);
@@ -582,6 +591,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void spectatorsCannotReroll(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper, GameType.SPECTATOR)) {
             final ServerPlayer player = fixture.player();
@@ -600,6 +610,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void offHandEmeraldsPassThrough(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = fixture.player();
@@ -622,6 +633,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void professionsWithoutNoviceTradesAreRejected(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final Villager villager =
@@ -664,6 +676,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void filtersMatchBothEnchantmentComponents(final GameTestHelper helper) {
         final var registry =
                 helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -722,6 +735,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void configSettingsControlOnlyNewOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final SmartTradesConfig config = SmartTradesConfigManager.config();
@@ -798,6 +812,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void levelUpMaximizesOnlyTheNewOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final SmartTradesConfig config = SmartTradesConfigManager.config();
@@ -857,6 +872,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollCommandReachesTheWholeTradingRange(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper, GameType.SURVIVAL)) {
@@ -904,6 +920,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollCooldownSpacesRepeatedRerolls(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final GameTestPlayer fixture = GameTestPlayer.mock(helper);
@@ -967,6 +984,7 @@ public final class SmartTradesGameTests {
         }
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void sneakClickOnUnrerollableVillagerOpensTrading(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
@@ -1021,6 +1039,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void configCommandsChangeSaveAndReloadSettings(final GameTestHelper helper) {
         final boolean oldBooks = SmartTradesConfigManager.config().maxEnchantedBookTrades();
         final boolean oldItems = SmartTradesConfigManager.config().maxEnchantedItemTrades();
@@ -1086,6 +1105,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void filtersPersistToTheConfigFileAndReload(final GameTestHelper helper) {
         final PlayerTradeFilters filters = PlayerTradeFilters.shared();
         final CommandSourceStack operator =
