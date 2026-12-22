@@ -131,8 +131,8 @@ public final class TradeRerollService {
                         player,
                         Component.translatableWithFallback(
                                 "smarttrades.reroll.protected",
-                                "Reroll blocked: this villager offers your protected trade %s.",
-                                protectedBy.get().description()));
+                                "Reroll blocked: this villager offers your protected trade: %s.",
+                                protectedBy.get().description(player.registryAccess())));
             }
             return false;
         }

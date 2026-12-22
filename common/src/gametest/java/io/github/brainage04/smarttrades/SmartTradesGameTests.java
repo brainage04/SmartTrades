@@ -24,6 +24,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -701,10 +702,23 @@ public final class SmartTradesGameTests {
                 allSwords.matches(sword), "Item-only filters must also match enchanted outputs");
         helper.assertTrue(
                 swordFilter
-                        .description()
+                        .description(helper.getLevel().registryAccess())
                         .getString()
-                        .equals("minecraft:diamond_sword with minecraft:mending"),
-                "Vanilla clients must receive readable fallback text");
+                        .equals("Diamond Sword (Mending)"),
+                "Messages must show names, not IDs");
+        final Identifier removed = Identifier.fromNamespaceAndPath("removedmod", "gone");
+        helper.assertValueEqual(
+                new TradeFilter(removed, swordFilter.enchantment())
+                        .description(helper.getLevel().registryAccess())
+                        .getString(),
+                "removedmod:gone (Mending)",
+                "a filter for a removed item");
+        helper.assertValueEqual(
+                new TradeFilter(swordFilter.item(), java.util.Optional.of(removed))
+                        .description(helper.getLevel().registryAccess())
+                        .getString(),
+                "Diamond Sword (removedmod:gone)",
+                "a filter for a removed enchantment");
         helper.succeed();
     }
 
