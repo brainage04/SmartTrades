@@ -1,0 +1,262 @@
+package io.github.brainage04.smarttrades;
+
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestScenes;
+import io.github.brainage04.minecraftmodconventions.GalleryCamp;
+import io.github.brainage04.minecraftmodconventions.GalleryKit;
+import io.github.brainage04.minecraftmodconventions.GalleryView;
+import io.github.brainage04.minecraftmodconventions.NaturalGallery;
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+
+/** Takes the four store pictures of SmartTrades. */
+@SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
+public final class SmartTradesGallery implements FabricClientGameTest {
+    // The places are picked for the clearing-frozen-peak-ring world in gallery-worlds.json.
+    private static final GalleryView LIBRARY =
+            new GalleryView(-1903.5D, 94.0D, 1704.5D, 90.0F, 0.0F);
+    private static final GalleryView SMITHY =
+            new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
+
+    private static final int ITEM_NAME_TICKS = 45;
+    private static final int REPLY_TICKS = 4;
+    private static final int TOOLTIP_TICKS = 6;
+    private static final double VILLAGER_DISTANCE = 2.4D;
+    private static final double VILLAGER_FACE = 1.5D;
+
+    // MerchantScreen draws the first offer at 5, 18 and each offer 20 lower, its result 68 to the right.
+    private static final int SCREEN_WIDTH = 276;
+    private static final int SCREEN_HEIGHT = 166;
+    private static final int RESULT_X = 5 + 68 + 8;
+    private static final int FIRST_OFFER_Y = 18 + 10;
+    private static final int OFFER_HEIGHT = 20;
+
+    private NaturalGallery gallery;
+
+    @Override
+    public void runTest(final ClientGameTestContext context) {
+        NaturalGallery.run(context, Difficulty.PEACEFUL, _ -> LIBRARY, this::takePictures);
+    }
+
+    private void takePictures(final NaturalGallery session) {
+        gallery = session;
+        final boolean book = gallery.wants("01-max-level-book");
+        final boolean filter = gallery.wants("02-filter-protects-a-trade");
+        final boolean reroll = gallery.wants("03-reroll-with-an-emerald");
+        if (book || filter || reroll) {
+            librarian(book, filter, reroll);
+        }
+        if (gallery.wants("04-max-level-sword")) {
+            final Villager smith =
+                    meet(SMITHY, VillagerProfession.WEAPONSMITH, false, Blocks.GRINDSTONE);
+            openOffer(smith, false);
+            gallery.capture("04-max-level-sword");
+            close(smith);
+        }
+    }
+
+    private void librarian(final boolean book, final boolean filter, final boolean reroll) {
+        final Villager librarian =
+                meet(LIBRARY, VillagerProfession.LIBRARIAN, true, Blocks.LECTERN);
+        if (book) {
+            openOffer(librarian, true);
+            gallery.capture("01-max-level-book");
+            closeScreen();
+        }
+        final String enchantment =
+                gallery.server()
+                        .computeOnServer(
+                                _ ->
+                                        SmartTradesShowcase.firstEnchantedTrade(librarian, true)
+                                                .get(DataComponents.STORED_ENCHANTMENTS)
+                                                .keySet()
+                                                .iterator()
+                                                .next()
+                                                .getRegisteredName());
+        if (filter) {
+            final String entry = " minecraft:enchanted_book " + enchantment;
+            ClientGameTestCommands.runCommand(
+                    gallery.context(), "smarttrades filter add" + entry);
+            gallery.context().waitTicks(ITEM_NAME_TICKS);
+            ClientGameTestCommands.clearChat(gallery.context());
+            sneakClick("Reroll blocked: this villager offers your protected trade");
+            gallery.context().waitForScreen(MerchantScreen.class);
+            closeScreen();
+            gallery.capture("02-filter-protects-a-trade");
+            ClientGameTestCommands.runCommand(
+                    gallery.context(), "smarttrades filter remove" + entry);
+            gallery.context().waitTicks(ITEM_NAME_TICKS);
+        }
+        if (reroll) {
+            ClientGameTestCommands.clearChat(gallery.context());
+            sneakClick("Villager trades rerolled.");
+            gallery.context().waitTicks(REPLY_TICKS);
+            gallery.capture("03-reroll-with-an-emerald");
+        }
+        close(librarian);
+    }
+
+    /** The villager stands at its stall in front of the viewer, who holds emeralds. */
+    private Villager meet(
+            final GalleryView view,
+            final ResourceKey<VillagerProfession> profession,
+            final boolean book,
+            final Block workstation) {
+        final Villager villager =
+                gallery.server()
+                        .computeOnServer(
+                                server -> {
+                                    final ServerLevel level = server.overworld();
+                                    level.getChunkAt(BlockPos.containing(view.position()));
+                                    stall(level, view, workstation);
+                                    SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
+                                    SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
+                                    final Vec3 at = view.at(VILLAGER_DISTANCE, 0.0D, 0.0D);
+                                    final Villager found =
+                                            SmartTradesShowcase.generatedVillager(
+                                                    level, profession, 1, book, at.x, at.y, at.z);
+                                    final float yaw = view.yaw() + 180.0F;
+                                    found.setYRot(yaw);
+                                    found.setYBodyRot(yaw);
+                                    found.setYHeadRot(yaw);
+                                    return found;
+                                });
+        gallery.onServer(
+                viewer -> {
+                    trader().equip(viewer);
+                    view.place(viewer);
+                });
+        gallery.look(view, CameraType.FIRST_PERSON);
+        gallery.settle();
+        gallery.aimAt(villager, VILLAGER_FACE);
+        gallery.context().waitTicks(ITEM_NAME_TICKS);
+        ClientGameTestCommands.clearChat(gallery.context());
+        return villager;
+    }
+
+    private static void stall(
+            final ServerLevel level, final GalleryView view, final Block workstation) {
+        final BlockPos feet = BlockPos.containing(view.position());
+        final Direction ahead = Direction.fromYRot(view.yaw());
+        final Direction right = ahead.getClockWise();
+        GalleryCamp.levelGround(level, feet.relative(ahead, 2), level.getBlockState(feet.below()));
+        final BlockPos back = feet.relative(ahead, 4);
+        for (int side = -2; side <= 2; side++) {
+            final BlockPos shelf = back.relative(right, side);
+            final Block block =
+                    Math.abs(side) == 2 ? Blocks.STRIPPED_OAK_LOG : Blocks.BOOKSHELF;
+            level.setBlockAndUpdate(shelf, block.defaultBlockState());
+            level.setBlockAndUpdate(shelf.above(), block.defaultBlockState());
+        }
+        level.setBlockAndUpdate(
+                back.relative(right, -2).above(2), Blocks.LANTERN.defaultBlockState());
+        level.setBlockAndUpdate(
+                back.relative(right, 2).above(2), Blocks.LANTERN.defaultBlockState());
+        level.setBlockAndUpdate(
+                feet.relative(ahead, 3).relative(right, 2), workstation.defaultBlockState());
+        level.setBlockAndUpdate(
+                feet.relative(ahead, 3).relative(right, -2), Blocks.BARREL.defaultBlockState());
+    }
+
+    /** Opens the trades with a right click and rests the cursor on the enchanted result. */
+    private void openOffer(final Villager villager, final boolean book) {
+        final ClientGameTestContext context = gallery.context();
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitForScreen(MerchantScreen.class);
+        final int row =
+                gallery.server()
+                        .computeOnServer(
+                                _ -> {
+                                    final ItemStack wanted =
+                                            SmartTradesShowcase.firstEnchantedTrade(villager, book);
+                                    final MerchantOffers offers = villager.getOffers();
+                                    for (int index = 0; index < offers.size(); index++) {
+                                        if (ItemStack.matches(offers.get(index).getResult(), wanted)) {
+                                            return index;
+                                        }
+                                    }
+                                    throw new AssertionError("The villager offers no " + wanted);
+                                });
+        final Vec2 result =
+                context.computeOnClient(
+                        client ->
+                                new Vec2(
+                                        (client.getWindow().getGuiScaledWidth() - SCREEN_WIDTH) / 2
+                                                + RESULT_X,
+                                        (client.getWindow().getGuiScaledHeight() - SCREEN_HEIGHT) / 2
+                                                + FIRST_OFFER_Y
+                                                + row * OFFER_HEIGHT));
+        ClientGameTestMouse.glideTo(context, result);
+        context.waitTicks(TOOLTIP_TICKS);
+    }
+
+    private void sneakClick(final String reply) {
+        final ClientGameTestContext context = gallery.context();
+        context.getInput().holdKey(options -> options.keyShift);
+        try {
+            context.waitTicks(REPLY_TICKS);
+            context.getInput().pressKey(options -> options.keyUse);
+            ClientGameTestCommands.awaitChat(context, reply);
+        } finally {
+            context.getInput().releaseKey(options -> options.keyShift);
+        }
+    }
+
+    private void closeScreen() {
+        gallery.context().runOnClient(client -> client.player.closeContainer());
+        gallery.context().waitTicks(REPLY_TICKS);
+        ClientGameTestScenes.require(
+                gallery.context().computeOnClient(client -> client.gui.screen() == null),
+                "The trading screen must be closed");
+    }
+
+    private void close(final Entity villager) {
+        gallery.context()
+                .runOnClient(
+                        client -> {
+                            if (client.gui.screen() != null) {
+                                client.player.closeContainer();
+                            }
+                        });
+        gallery.onServer(_ -> villager.discard());
+    }
+
+    private static GalleryKit trader() {
+        return GalleryKit.wearing(
+                        Items.IRON_HELMET,
+                        Items.DIAMOND_CHESTPLATE,
+                        Items.IRON_LEGGINGS,
+                        Items.DIAMOND_BOOTS)
+                .hotbar(
+                        new ItemStack(Items.EMERALD, 47),
+                        new ItemStack(Items.DIAMOND_SWORD),
+                        new ItemStack(Items.IRON_AXE),
+                        new ItemStack(Items.DIAMOND_PICKAXE),
+                        new ItemStack(Items.BREAD, 26),
+                        new ItemStack(Items.BOOK, 12),
+                        new ItemStack(Items.PAPER, 54),
+                        new ItemStack(Items.TORCH, 33),
+                        new ItemStack(Items.WATER_BUCKET))
+                .vitals(20.0F, 19, 24, 0.3F, 0.0F);
+    }
+}

@@ -109,7 +109,7 @@ public final class SmartTradesShowcase {
         equipmentSmithId = null;
     }
 
-    private static Villager generatedVillager(
+    static Villager generatedVillager(
             final ServerLevel level,
             final ResourceKey<VillagerProfession> profession,
             final int professionLevel,
@@ -159,7 +159,7 @@ public final class SmartTradesShowcase {
         return false;
     }
 
-    private static ItemStack firstEnchantedTrade(final Villager villager, final boolean bookTrade) {
+    static ItemStack firstEnchantedTrade(final Villager villager, final boolean bookTrade) {
         for (MerchantOffer offer : villager.getOffers()) {
             if (!offer.getResult()
                     .getOrDefault(enchantmentComponent(bookTrade), ItemEnchantments.EMPTY)
