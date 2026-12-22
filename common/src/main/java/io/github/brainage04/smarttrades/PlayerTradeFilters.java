@@ -70,13 +70,11 @@ public final class PlayerTradeFilters {
         }
         final WorldPlayerStore<PlayerFilters> candidate = newStore();
         final JsonFile.ILoadResult<?> result = candidate.load(this.file);
-        if (result instanceof JsonFile.ILoadResult.Loaded<?>
-                || result instanceof JsonFile.ILoadResult.Missing<?>) {
+        final boolean missing = result instanceof JsonFile.ILoadResult.Missing<?>;
+        if (missing ? candidate.save().saved() : result instanceof JsonFile.ILoadResult.Loaded<?>) {
             this.store = candidate;
             this.reloadFailed = false;
-            return result instanceof JsonFile.ILoadResult.Missing<?>
-                    ? EnumReload.RECREATED
-                    : EnumReload.RELOADED;
+            return missing ? EnumReload.RECREATED : EnumReload.RELOADED;
         }
         this.reloadFailed = true;
         return EnumReload.FAILED;
@@ -175,8 +173,10 @@ public final class PlayerTradeFilters {
             }
             final LinkedHashSet<StoredFilter> valid = new LinkedHashSet<>();
             for (final StoredFilter filter : this.filters) {
-                if (filter != null && filter.toFilter().isPresent()) {
-                    valid.add(filter);
+                if (filter != null) {
+                    // A hand-edited id may leave out its namespace, which would hide it from
+                    // remove.
+                    filter.toFilter().map(StoredFilter::of).ifPresent(valid::add);
                 }
             }
             this.filters = new ArrayList<>(valid);

@@ -82,7 +82,7 @@ class SmartTradesTest {
                 {"schemaVersion":1,"players":{
                   "%s":{"filters":[
                     {"item":"minecraft:enchanted_book"},
-                    {"item":"minecraft:enchanted_book"},
+                    {"item":"enchanted_book"},
                     {"item":"Not An Id"},
                     {"enchantment":"minecraft:mending"},
                     null]},
@@ -97,6 +97,8 @@ class SmartTradesTest {
                                 BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK),
                                 Optional.empty())),
                 filters.get(validPlayer));
+        assertTrue(filters.remove(validPlayer, filters.get(validPlayer).getFirst()).changed());
+        assertTrue(filters.get(validPlayer).isEmpty());
     }
 
     @Test

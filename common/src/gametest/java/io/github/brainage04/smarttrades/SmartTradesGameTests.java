@@ -1078,6 +1078,7 @@ public final class SmartTradesGameTests {
                 helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
         final Path file = filters.file();
         helper.assertTrue(file != null, "The server start must have loaded the filter file");
+        final String original = readFile(file);
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = fixture.player();
             try {
@@ -1113,7 +1114,7 @@ public final class SmartTradesGameTests {
                         readFile(file).equals("{broken"),
                         "A file that failed to load must not be overwritten");
             } finally {
-                writeFile(file, "{\"schemaVersion\":1,\"players\":{}}");
+                writeFile(file, original);
                 filters.reload();
             }
         }
