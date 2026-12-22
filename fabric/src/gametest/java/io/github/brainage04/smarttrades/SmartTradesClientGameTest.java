@@ -4,6 +4,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -116,6 +117,8 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                 client ->
                                         client.player.containerMenu instanceof MerchantMenu menu
                                                 && menu.getOffers().size() > 1);
+                        ClientGameTestCommands.awaitChat(
+                                context, "[SmartTrades] Villager trades rerolled.");
                         server.runOnServer(
                                 s -> {
                                     if (librarian(s).getOffers().size() <= 1) {
@@ -146,6 +149,12 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                 "Without reroll in the command tree, only Toggle filter must be"
                                         + " shown.");
 
+                        sendCommandTree(context, commandTree("reroll"));
+                        context.waitTick();
+                        assertMerchantControls(
+                                context,
+                                List.of("Reroll trades"),
+                                "The controls must follow a permission change while trading.");
                         sendCommandTree(context, new RootCommandNode<>());
                         reopenMerchantScreen(context, openOnServer);
                         assertMerchantControls(
@@ -247,6 +256,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
         return screen.children().stream()
                 .filter(Button.class::isInstance)
                 .map(Button.class::cast)
+                .filter(button -> button.visible)
                 .map(button -> button.getMessage().getString())
                 .toList();
     }

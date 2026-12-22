@@ -13,7 +13,7 @@ SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that imp
 - **Reroll cooldown**: a player can reroll at most once every 10 ticks (0.5 seconds), a gesture inside that cooldown does nothing, and a held sneak-use keeps rerolling at that rate
 - **Blocked rerolls**: when the villager cannot be rerolled, the same gesture opens the villager's normal trading screen and still says why it could not reroll
 - **Per-player filters**: persistent filters prevent rerolls when the current offers contain a desired item or enchantment (enchanted outputs by item and enchantment, other outputs by item), stored per player and kept across worlds, so `/smarttrades filter add minecraft:enchanted_book minecraft:mending` protects any Mending book
-- **Client buttons**: players with SmartTrades installed on the client also get **Reroll trades** and **Toggle filter** buttons beneath the standard trading screen on servers that run it, and each button appears only when the server lets the player use its command (`reroll` or `filter toggle`)
+- **Client buttons**: players with SmartTrades installed on the client also get **Reroll trades** and **Toggle filter** buttons beneath the standard trading screen on servers that run it, and each button appears only while the server lets the player use its command (`reroll` or `filter toggle`)
 
 ## Requirements
 

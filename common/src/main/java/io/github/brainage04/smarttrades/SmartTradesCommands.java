@@ -3,7 +3,6 @@ package io.github.brainage04.smarttrades;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import io.github.brainage04.brainagelib.feedback.ModFeedback;
 import io.github.brainage04.brainagelib.help.HelpPage;
 import java.util.List;
 import java.util.Optional;
@@ -30,9 +29,8 @@ public final class SmartTradesCommands {
     private static final String ITEM_ARGUMENT = "item";
     private static final String ENCHANTMENT_ARGUMENT = "enchantment";
 
-    private static final ModFeedback FEEDBACK = ModFeedback.create(SmartTrades.MOD_NAME);
     private static final HelpPage HELP =
-            HelpPage.create(FEEDBACK, ROOT_LITERAL)
+            HelpPage.create(SmartTrades.FEEDBACK, ROOT_LITERAL)
                     .line("/smarttrades reroll – reroll the villager you are trading with")
                     .line(
                             "/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
@@ -136,23 +134,23 @@ public final class SmartTradesCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final ServerPlayer player = source.getPlayerOrException();
         if (!BuiltInRegistries.ITEM.containsKey(item)) {
-            source.sendFailure(
+            return SmartTrades.FEEDBACK.failure(
+                    source,
                     Component.translatableWithFallback(
                             "smarttrades.filter.unknown_item",
                             "Unknown item: %s",
                             item.toString()));
-            return 0;
         }
         if (enchantment.isPresent()) {
             final ResourceKey<Enchantment> key =
                     ResourceKey.create(Registries.ENCHANTMENT, enchantment.get());
             if (source.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key).isEmpty()) {
-                source.sendFailure(
+                return SmartTrades.FEEDBACK.failure(
+                        source,
                         Component.translatableWithFallback(
                                 "smarttrades.filter.unknown_enchantment",
                                 "Unknown enchantment: %s",
                                 enchantment.get().toString()));
-                return 0;
             }
         }
 
@@ -192,21 +190,28 @@ public final class SmartTradesCommands {
         if (change.changed() && !change.saved()) {
             return unsaved(source, changedFallback, filter.description().getString());
         }
-        source.sendSuccess(
-                () ->
-                        Component.translatableWithFallback(
-                                "smarttrades.filter."
-                                        + (change.changed() ? changedKey : unchangedKey),
-                                change.changed() ? changedFallback : unchangedFallback,
-                                filter.description()),
-                false);
-        return change.changed() ? 1 : 0;
+        return report(
+                source,
+                change.changed(),
+                Component.translatableWithFallback(
+                        "smarttrades.filter." + (change.changed() ? changedKey : unchangedKey),
+                        change.changed() ? changedFallback : unchangedFallback,
+                        filter.description()));
+    }
+
+    private static int report(
+            final CommandSourceStack source, final boolean changed, final Component message) {
+        if (changed) {
+            return SmartTrades.FEEDBACK.success(source, message, false);
+        }
+        SmartTrades.FEEDBACK.neutral(source, message);
+        return 0;
     }
 
     private static int unsaved(
             final CommandSourceStack source, final String changedFallback, final String filter) {
         final String change = changedFallback.formatted(filter);
-        return FEEDBACK.failure(
+        return SmartTrades.FEEDBACK.failure(
                 source,
                 "%s for this session, but %s could not be saved.",
                 change.substring(0, change.length() - 1),
@@ -218,30 +223,24 @@ public final class SmartTradesCommands {
         final List<TradeFilter> filters =
                 PlayerTradeFilters.shared().get(source.getPlayerOrException());
         if (filters.isEmpty()) {
-            source.sendSuccess(
-                    () ->
-                            Component.translatableWithFallback(
-                                    "smarttrades.filter.empty",
-                                    "You have no protected villager trades."),
-                    false);
-            return 0;
+            return report(
+                    source,
+                    false,
+                    Component.translatableWithFallback(
+                            "smarttrades.filter.empty", "You have no protected villager trades."));
         }
-        source.sendSuccess(
-                () ->
-                        Component.translatableWithFallback(
-                                "smarttrades.filter.list",
-                                "Protected villager trades (%s):",
-                                filters.size()),
-                false);
+        SmartTrades.FEEDBACK.neutral(
+                source,
+                Component.translatableWithFallback(
+                        "smarttrades.filter.list",
+                        "Protected villager trades (%s):",
+                        filters.size()));
         filters.forEach(
                 filter ->
-                        source.sendSuccess(
-                                () ->
-                                        Component.translatableWithFallback(
-                                                "smarttrades.filter.entry",
-                                                "- %s",
-                                                filter.description()),
-                                false));
+                        SmartTrades.FEEDBACK.neutral(
+                                source,
+                                Component.translatableWithFallback(
+                                        "smarttrades.filter.entry", "- %s", filter.description())));
         return filters.size();
     }
 
@@ -250,22 +249,21 @@ public final class SmartTradesCommands {
         final ServerPlayer player = source.getPlayerOrException();
         final PlayerTradeFilters.Change change = PlayerTradeFilters.shared().clear(player);
         if (change.changed() && !change.saved()) {
-            return FEEDBACK.failure(
+            return SmartTrades.FEEDBACK.failure(
                     source,
                     "Cleared all protected villager trades for this session, but %s could not be saved.",
                     PlayerTradeFilters.FILE_NAME);
         }
-        source.sendSuccess(
-                () ->
-                        Component.translatableWithFallback(
-                                change.changed()
-                                        ? "smarttrades.filter.cleared"
-                                        : "smarttrades.filter.empty",
-                                change.changed()
-                                        ? "Cleared all protected villager trades."
-                                        : "You have no protected villager trades."),
-                false);
-        return change.changed() ? 1 : 0;
+        return report(
+                source,
+                change.changed(),
+                Component.translatableWithFallback(
+                        change.changed()
+                                ? "smarttrades.filter.cleared"
+                                : "smarttrades.filter.empty",
+                        change.changed()
+                                ? "Cleared all protected villager trades."
+                                : "You have no protected villager trades."));
     }
 
     private enum EnumMutation {

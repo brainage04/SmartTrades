@@ -1,5 +1,6 @@
 package io.github.brainage04.smarttrades.mixin;
 
+import com.mojang.brigadier.CommandDispatcher;
 import io.github.brainage04.smarttrades.SmartTrades;
 import io.github.brainage04.smarttrades.SmartTradesCommands;
 import io.github.brainage04.smarttrades.TradeFilter;
@@ -21,6 +22,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(MerchantScreen.class)
 public abstract class MerchantScreenMixin extends AbstractContainerScreen<MerchantMenu> {
     @Shadow private int shopItem;
+    @Unique private CommandDispatcher<?> smarttrades$commands;
+    @Unique private Button smarttrades$reroll;
+    @Unique private Button smarttrades$filter;
 
     private MerchantScreenMixin(
             final MerchantMenu menu, final Inventory inventory, final Component title) {
@@ -29,40 +33,55 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
 
     @Inject(method = "init", at = @At("TAIL"))
     private void init$tail(final CallbackInfo ci) {
+        this.smarttrades$reroll =
+                this.smarttrades$addButton(
+                        "smarttrades.button.reroll",
+                        SmartTrades.REROLL_BUTTON_X,
+                        () ->
+                                this.smarttrades$sendCommand(
+                                        String.join(" ", SmartTradesCommands.REROLL_PATH)));
+        this.smarttrades$filter =
+                this.smarttrades$addButton(
+                        "smarttrades.button.filter",
+                        SmartTrades.FILTER_BUTTON_X,
+                        this::smarttrades$toggleSelectedFilter);
+        this.smarttrades$commands = null;
+        this.smarttrades$showAvailable();
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        this.smarttrades$showAvailable();
+    }
+
+    // The client replaces its dispatcher whenever the server sends a command tree
+    // (ClientPacketListener.java:1695).
+    @Unique
+    private void smarttrades$showAvailable() {
         final ClientPacketListener connection = this.minecraft.getConnection();
-        if (connection == null) {
+        if (connection == null || connection.getCommands() == this.smarttrades$commands) {
             return;
         }
-        final int controlsY = this.topPos + this.imageHeight + 4;
-        if (SmartTradesCommands.isAvailable(
-                connection.getCommands(), SmartTradesCommands.REROLL_PATH)) {
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.translatable("smarttrades.button.reroll"),
-                                    button ->
-                                            this.smarttrades$sendCommand(
-                                                    String.join(
-                                                            " ", SmartTradesCommands.REROLL_PATH)))
-                            .bounds(
-                                    this.leftPos + SmartTrades.REROLL_BUTTON_X,
-                                    controlsY,
-                                    SmartTrades.CONTROL_BUTTON_WIDTH,
-                                    SmartTrades.CONTROL_BUTTON_HEIGHT)
-                            .build());
-        }
-        if (SmartTradesCommands.isAvailable(
-                connection.getCommands(), SmartTradesCommands.FILTER_TOGGLE_PATH)) {
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.translatable("smarttrades.button.filter"),
-                                    button -> this.smarttrades$toggleSelectedFilter())
-                            .bounds(
-                                    this.leftPos + SmartTrades.FILTER_BUTTON_X,
-                                    controlsY,
-                                    SmartTrades.CONTROL_BUTTON_WIDTH,
-                                    SmartTrades.CONTROL_BUTTON_HEIGHT)
-                            .build());
-        }
+        this.smarttrades$commands = connection.getCommands();
+        this.smarttrades$reroll.visible =
+                SmartTradesCommands.isAvailable(
+                        this.smarttrades$commands, SmartTradesCommands.REROLL_PATH);
+        this.smarttrades$filter.visible =
+                SmartTradesCommands.isAvailable(
+                        this.smarttrades$commands, SmartTradesCommands.FILTER_TOGGLE_PATH);
+    }
+
+    @Unique
+    private Button smarttrades$addButton(final String label, final int x, final Runnable action) {
+        return this.addRenderableWidget(
+                Button.builder(Component.translatable(label), button -> action.run())
+                        .bounds(
+                                this.leftPos + x,
+                                this.topPos + this.imageHeight + SmartTrades.CONTROL_BUTTON_GAP,
+                                SmartTrades.CONTROL_BUTTON_WIDTH,
+                                SmartTrades.CONTROL_BUTTON_HEIGHT)
+                        .build());
     }
 
     @Unique
