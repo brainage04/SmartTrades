@@ -146,6 +146,12 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                 "Without reroll in the command tree, only Toggle filter must be"
                                         + " shown.");
 
+                        sendCommandTree(context, commandTree("reroll"));
+                        context.waitTick();
+                        assertMerchantControls(
+                                context,
+                                List.of("Reroll trades"),
+                                "The controls must follow a permission change while trading.");
                         sendCommandTree(context, new RootCommandNode<>());
                         reopenMerchantScreen(context, openOnServer);
                         assertMerchantControls(
@@ -247,6 +253,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
         return screen.children().stream()
                 .filter(Button.class::isInstance)
                 .map(Button.class::cast)
+                .filter(button -> button.visible)
                 .map(button -> button.getMessage().getString())
                 .toList();
     }
