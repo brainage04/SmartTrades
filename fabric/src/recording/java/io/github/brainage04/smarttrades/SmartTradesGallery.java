@@ -122,13 +122,20 @@ public final class SmartTradesGallery implements FabricClientGameTest {
             final ResourceKey<VillagerProfession> profession,
             final boolean book,
             final Block workstation) {
+        gallery.onServer(
+                viewer -> {
+                    trader().equip(viewer);
+                    view.place(viewer);
+                    stall(viewer.level(), view, workstation);
+                });
+        gallery.look(view, CameraType.FIRST_PERSON);
+        gallery.settle();
+        // A villager made before the viewer is there is saved with its chunk and comes back as another entity.
         final Villager villager =
                 gallery.server()
                         .computeOnServer(
                                 server -> {
                                     final ServerLevel level = server.overworld();
-                                    level.getChunkAt(BlockPos.containing(view.position()));
-                                    stall(level, view, workstation);
                                     SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
                                     SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
                                     final Vec3 at = view.at(VILLAGER_DISTANCE, 0.0D, 0.0D);
@@ -141,13 +148,6 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                                     found.setYHeadRot(yaw);
                                     return found;
                                 });
-        gallery.onServer(
-                viewer -> {
-                    trader().equip(viewer);
-                    view.place(viewer);
-                });
-        gallery.look(view, CameraType.FIRST_PERSON);
-        gallery.settle();
         gallery.aimAt(villager, VILLAGER_FACE);
         gallery.context().waitTicks(ITEM_NAME_TICKS);
         ClientGameTestCommands.clearChat(gallery.context());
