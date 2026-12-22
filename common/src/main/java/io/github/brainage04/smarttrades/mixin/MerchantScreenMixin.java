@@ -78,7 +78,7 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
                 Button.builder(Component.translatable(label), button -> action.run())
                         .bounds(
                                 this.leftPos + x,
-                                this.topPos + this.imageHeight + 4,
+                                this.topPos + this.imageHeight + SmartTrades.CONTROL_BUTTON_GAP,
                                 SmartTrades.CONTROL_BUTTON_WIDTH,
                                 SmartTrades.CONTROL_BUTTON_HEIGHT)
                         .build());

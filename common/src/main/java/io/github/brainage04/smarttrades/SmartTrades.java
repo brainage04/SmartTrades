@@ -1,5 +1,6 @@
 package io.github.brainage04.smarttrades;
 
+import io.github.brainage04.brainagelib.feedback.ModFeedback;
 import io.github.brainage04.brainagelib.help.ServerModHelpEntry;
 import io.github.brainage04.brainagelib.help.ServerModHelpRegistry;
 import io.github.brainage04.brainagelib.platform.IServerPlatform;
@@ -23,11 +24,15 @@ public final class SmartTrades {
     public static final String MOD_ID = "smarttrades";
     public static final String MOD_NAME = "SmartTrades";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
+    static final ModFeedback FEEDBACK = ModFeedback.create(MOD_NAME);
 
     public static final int REROLL_BUTTON_X = 5;
     public static final int FILTER_BUTTON_X = 105;
     public static final int CONTROL_BUTTON_WIDTH = 96;
     public static final int CONTROL_BUTTON_HEIGHT = 20;
+
+    /** Between the trading screen and the buttons below it. */
+    public static final int CONTROL_BUTTON_GAP = 4;
 
     private SmartTrades() {}
 

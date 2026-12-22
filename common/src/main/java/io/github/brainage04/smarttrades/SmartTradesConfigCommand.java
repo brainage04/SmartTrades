@@ -3,7 +3,6 @@ package io.github.brainage04.smarttrades;
 import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import io.github.brainage04.brainagelib.feedback.ModFeedback;
 import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
@@ -11,7 +10,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
 final class SmartTradesConfigCommand {
-    private static final ModFeedback FEEDBACK = ModFeedback.create(SmartTrades.MOD_NAME);
     private static final String STATUS = "status";
 
     private SmartTradesConfigCommand() {}
@@ -55,14 +53,15 @@ final class SmartTradesConfigCommand {
     private static int showAll(final CommandSourceStack source) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
         for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
-            FEEDBACK.neutral(source, "%s: %s", setting.key(), state(setting.get(config)));
+            SmartTrades.FEEDBACK.neutral(
+                    source, "%s: %s", setting.key(), state(setting.get(config)));
         }
         return EnumSmartTradesSetting.values().length;
     }
 
     private static int showOne(
             final CommandSourceStack source, final EnumSmartTradesSetting setting) {
-        return FEEDBACK.neutral(
+        return SmartTrades.FEEDBACK.neutral(
                 source,
                 "%s: %s",
                 setting.key(),
@@ -75,39 +74,42 @@ final class SmartTradesConfigCommand {
             final boolean enabled) {
         setting.set(SmartTradesConfigManager.config(), enabled);
         if (!SmartTradesConfigManager.save()) {
-            return FEEDBACK.failure(
+            return SmartTrades.FEEDBACK.failure(
                     source,
                     "%s is %s for this session, but %s could not be saved.",
                     setting.key(),
                     state(enabled),
                     SmartTradesConfigManager.FILE_NAME);
         }
-        return FEEDBACK.success(source, "%s is now %s.", true, setting.key(), state(enabled));
+        return SmartTrades.FEEDBACK.success(
+                source, "%s is now %s.", true, setting.key(), state(enabled));
     }
 
     private static int reload(final CommandSourceStack source) {
         boolean failed = false;
         if (SmartTradesConfigManager.reload()) {
-            FEEDBACK.success(source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
+            SmartTrades.FEEDBACK.success(
+                    source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
         } else {
             failed = true;
-            FEEDBACK.failure(
+            SmartTrades.FEEDBACK.failure(
                     source,
                     "Could not reload %s. The current settings were kept.",
                     SmartTradesConfigManager.FILE_NAME);
         }
         switch (PlayerTradeFilters.shared().reload()) {
             case RELOADED ->
-                    FEEDBACK.success(source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
+                    SmartTrades.FEEDBACK.success(
+                            source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
             case RECREATED ->
-                    FEEDBACK.success(
+                    SmartTrades.FEEDBACK.success(
                             source,
                             "%s was missing and has been recreated without filters.",
                             false,
                             PlayerTradeFilters.FILE_NAME);
             case FAILED -> {
                 failed = true;
-                FEEDBACK.failure(
+                SmartTrades.FEEDBACK.failure(
                         source,
                         "Could not reload %s. The current filters were kept and will not be saved until a reload succeeds.",
                         PlayerTradeFilters.FILE_NAME);

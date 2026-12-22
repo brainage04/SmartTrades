@@ -4,6 +4,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -116,6 +117,8 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                 client ->
                                         client.player.containerMenu instanceof MerchantMenu menu
                                                 && menu.getOffers().size() > 1);
+                        ClientGameTestCommands.awaitChat(
+                                context, "[SmartTrades] Villager trades rerolled.");
                         server.runOnServer(
                                 s -> {
                                     if (librarian(s).getOffers().size() <= 1) {

@@ -1224,8 +1224,16 @@ public final class SmartTradesGameTests {
         return fixture.messages().stream()
                 .anyMatch(
                         message ->
-                                message.getContents() instanceof TranslatableContents contents
-                                        && contents.getKey().equals(key));
+                                message.getString().startsWith("[SmartTrades] ")
+                                        && message.getSiblings().stream()
+                                                .anyMatch(
+                                                        body ->
+                                                                body.getContents()
+                                                                                instanceof
+                                                                                TranslatableContents
+                                                                                        contents
+                                                                        && contents.getKey()
+                                                                                .equals(key)));
     }
 
     private static int enchantmentLevel(

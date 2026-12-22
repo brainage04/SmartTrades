@@ -84,7 +84,8 @@ public final class TradeRerollService {
                         .stream()
                         .findFirst();
         if (villager.isEmpty()) {
-            player.sendSystemMessage(
+            SmartTrades.FEEDBACK.error(
+                    player,
                     Component.translatableWithFallback(
                             "smarttrades.reroll.open_screen",
                             "Open a villager trading screen before using this reroll command."));
@@ -105,7 +106,8 @@ public final class TradeRerollService {
     private static void finishReroll(final ServerPlayer player) {
         COOLDOWN_END_TICKS.put(
                 player, player.level().getServer().getTickCount() + REROLL_COOLDOWN_TICKS);
-        player.sendSystemMessage(
+        SmartTrades.FEEDBACK.success(
+                player,
                 Component.translatableWithFallback(
                         "smarttrades.reroll.success", "Villager trades rerolled."));
     }
@@ -115,7 +117,7 @@ public final class TradeRerollService {
         final Component denial = eligibilityFailure(player, villager);
         if (denial != null) {
             if (announceDenial) {
-                player.sendSystemMessage(denial);
+                SmartTrades.FEEDBACK.error(player, denial);
             }
             return false;
         }
@@ -125,7 +127,8 @@ public final class TradeRerollService {
                 PlayerTradeFilters.shared().protectedBy(player, offers);
         if (protectedBy.isPresent()) {
             if (announceDenial) {
-                player.sendSystemMessage(
+                SmartTrades.FEEDBACK.error(
+                        player,
                         Component.translatableWithFallback(
                                 "smarttrades.reroll.protected",
                                 "Reroll blocked: this villager offers your protected trade %s.",
