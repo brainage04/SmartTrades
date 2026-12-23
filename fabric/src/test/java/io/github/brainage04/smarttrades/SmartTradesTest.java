@@ -95,8 +95,8 @@ class SmartTradesTest {
         restored.load(file);
         assertEquals(List.of(books), restored.get(firstPlayer));
         assertEquals(List.of(swords), restored.get(secondPlayer));
-        assertTrue(restored.clear(firstPlayer).changed());
-        assertFalse(restored.clear(firstPlayer).changed());
+        assertTrue(restored.clear(firstPlayer, List.of()).changed());
+        assertFalse(restored.clear(firstPlayer, List.of()).changed());
         assertEquals(List.of(swords), restored.get(secondPlayer));
     }
 

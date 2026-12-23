@@ -177,17 +177,16 @@ public final class PlayerTradeFilters {
     }
 
     public Change clear(final ServerPlayer player) {
-        return this.clear(player.getUUID());
+        return this.clear(player.getUUID(), this.defaults(player));
     }
 
-    synchronized Change clear(final UUID player) {
+    synchronized Change clear(final UUID player, final List<Identifier> defaults) {
         final PlayerFilters filters = this.store.getOrCreate(player);
-        final List<String> defaults = activeDefaults(filters);
         if (filters.filters.isEmpty() && defaults.isEmpty()) {
             return Change.UNCHANGED;
         }
         filters.filters.clear();
-        filters.removedDefaults.addAll(defaults);
+        defaults.forEach(id -> filters.removedDefaults.add(id.toString()));
         return new Change(true, this.save());
     }
 

@@ -591,6 +591,9 @@ public final class SmartTradesGameTests {
                     helper.assertTrue(
                             command(player, "filter list") == 0,
                             "An enchantment that does not exist must not be listed");
+                    helper.assertTrue(
+                            command(player, "filter clear") == 0,
+                            "Clearing must agree with an empty list");
                 } finally {
                     config.setDefaultProtectedEnchantments(configured);
                 }
