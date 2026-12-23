@@ -1,12 +1,12 @@
 package io.github.brainage04.smarttrades;
 
-import io.github.brainage04.smarttrades.gametest.ServerGameTest;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.GameTestPlayer;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import io.github.brainage04.smarttrades.gametest.ServerGameTest;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import java.io.IOException;
@@ -14,6 +14,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -51,6 +52,8 @@ import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.item.trading.TradeSet;
 import net.minecraft.world.item.trading.TradeSets;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -1101,6 +1104,30 @@ public final class SmartTradesGameTests {
             SmartTradesConfigManager.config().setMaxEnchantedBookTrades(oldBooks);
             SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
             SmartTradesConfigManager.save();
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest
+    public static void aCommandBlockCannotChangeSettings(final GameTestHelper helper) {
+        final BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, Blocks.COMMAND_BLOCK);
+        final CommandSourceStack block =
+                helper.getBlockEntity(pos, CommandBlockEntity.class)
+                        .getCommandBlock()
+                        .createCommandSourceStack(helper.getLevel(), CommandSource.NULL);
+        final boolean before = SmartTradesConfigManager.config().maxEnchantedBookTrades();
+        try {
+            helper.getLevel()
+                    .getServer()
+                    .getCommands()
+                    .getDispatcher()
+                    .execute("smarttrades config max_enchanted_book_trades toggle", block);
+            helper.fail(Component.literal("A command block must not change settings"));
+        } catch (CommandSyntaxException expected) {
+            helper.assertTrue(
+                    SmartTradesConfigManager.config().maxEnchantedBookTrades() == before,
+                    "A refused command must not change a setting");
         }
         helper.succeed();
     }

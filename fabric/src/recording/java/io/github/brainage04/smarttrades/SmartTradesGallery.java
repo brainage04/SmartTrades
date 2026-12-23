@@ -35,8 +35,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
     // The places are picked for the clearing-frozen-peak-ring world in gallery-worlds.json.
     private static final GalleryView LIBRARY =
             new GalleryView(-1903.5D, 94.0D, 1704.5D, 90.0F, 0.0F);
-    private static final GalleryView SMITHY =
-            new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
+    private static final GalleryView SMITHY = new GalleryView(104.5D, 93.0D, 0.5D, 0.0F, 0.0F);
 
     private static final int ITEM_NAME_TICKS = 45;
     private static final int REPLY_TICKS = 4;
@@ -44,7 +43,8 @@ public final class SmartTradesGallery implements FabricClientGameTest {
     private static final double VILLAGER_DISTANCE = 2.4D;
     private static final double VILLAGER_FACE = 1.5D;
 
-    // MerchantScreen draws the first offer at 5, 18 and each offer 20 lower, its result 68 to the right.
+    // MerchantScreen draws the first offer at 5, 18 and each offer 20 lower, its result 68 to the
+    // right.
     private static final int SCREEN_WIDTH = 276;
     private static final int SCREEN_HEIGHT = 166;
     private static final int RESULT_X = 5 + 68 + 8;
@@ -59,32 +59,33 @@ public final class SmartTradesGallery implements FabricClientGameTest {
     }
 
     private void takePictures(final NaturalGallery session) {
-        gallery = session;
-        final boolean book = gallery.wants("01-max-level-book");
-        final boolean filter = gallery.wants("02-filter-protects-a-trade");
-        final boolean reroll = gallery.wants("03-reroll-with-an-emerald");
+        this.gallery = session;
+        final boolean book = this.gallery.wants("01-max-level-book");
+        final boolean filter = this.gallery.wants("02-filter-protects-a-trade");
+        final boolean reroll = this.gallery.wants("03-reroll-with-an-emerald");
         if (book || filter || reroll) {
-            librarian(book, filter, reroll);
+            this.librarian(book, filter, reroll);
         }
-        if (gallery.wants("04-max-level-sword")) {
+        if (this.gallery.wants("04-max-level-sword")) {
             final Villager smith =
-                    meet(SMITHY, VillagerProfession.WEAPONSMITH, false, Blocks.GRINDSTONE);
-            openOffer(smith, false);
-            gallery.capture("04-max-level-sword");
-            close(smith);
+                    this.meet(SMITHY, VillagerProfession.WEAPONSMITH, false, Blocks.GRINDSTONE);
+            this.openOffer(smith, false);
+            this.gallery.capture("04-max-level-sword");
+            this.close(smith);
         }
     }
 
     private void librarian(final boolean book, final boolean filter, final boolean reroll) {
         final Villager librarian =
-                meet(LIBRARY, VillagerProfession.LIBRARIAN, true, Blocks.LECTERN);
+                this.meet(LIBRARY, VillagerProfession.LIBRARIAN, true, Blocks.LECTERN);
         if (book) {
-            openOffer(librarian, true);
-            gallery.capture("01-max-level-book");
-            closeScreen();
+            this.openOffer(librarian, true);
+            this.gallery.capture("01-max-level-book");
+            this.closeScreen();
         }
         final String enchantment =
-                gallery.server()
+                this.gallery
+                        .server()
                         .computeOnServer(
                                 _ ->
                                         SmartTradesShowcase.firstEnchantedTrade(librarian, true)
@@ -96,24 +97,24 @@ public final class SmartTradesGallery implements FabricClientGameTest {
         if (filter) {
             final String entry = " minecraft:enchanted_book " + enchantment;
             ClientGameTestCommands.runCommand(
-                    gallery.context(), "smarttrades filter add" + entry);
-            gallery.context().waitTicks(ITEM_NAME_TICKS);
-            ClientGameTestCommands.clearChat(gallery.context());
-            sneakClick("Reroll blocked: this villager offers your protected trade");
-            gallery.context().waitForScreen(MerchantScreen.class);
-            closeScreen();
-            gallery.capture("02-filter-protects-a-trade");
+                    this.gallery.context(), "smarttrades filter add" + entry);
+            this.gallery.context().waitTicks(ITEM_NAME_TICKS);
+            ClientGameTestCommands.clearChat(this.gallery.context());
+            this.sneakClick("Reroll blocked: this villager offers your protected trade");
+            this.gallery.context().waitForScreen(MerchantScreen.class);
+            this.closeScreen();
+            this.gallery.capture("02-filter-protects-a-trade");
             ClientGameTestCommands.runCommand(
-                    gallery.context(), "smarttrades filter remove" + entry);
-            gallery.context().waitTicks(ITEM_NAME_TICKS);
+                    this.gallery.context(), "smarttrades filter remove" + entry);
+            this.gallery.context().waitTicks(ITEM_NAME_TICKS);
         }
         if (reroll) {
-            ClientGameTestCommands.clearChat(gallery.context());
-            sneakClick("Villager trades rerolled.");
-            gallery.context().waitTicks(REPLY_TICKS);
-            gallery.capture("03-reroll-with-an-emerald");
+            ClientGameTestCommands.clearChat(this.gallery.context());
+            this.sneakClick("Villager trades rerolled.");
+            this.gallery.context().waitTicks(REPLY_TICKS);
+            this.gallery.capture("03-reroll-with-an-emerald");
         }
-        close(librarian);
+        this.close(librarian);
     }
 
     /** The villager stands at its stall in front of the viewer, who holds emeralds. */
@@ -122,22 +123,26 @@ public final class SmartTradesGallery implements FabricClientGameTest {
             final ResourceKey<VillagerProfession> profession,
             final boolean book,
             final Block workstation) {
-        gallery.onServer(
+        this.gallery.onServer(
                 viewer -> {
                     trader().equip(viewer);
                     view.place(viewer);
                     stall(viewer.level(), view, workstation);
                 });
-        gallery.look(view, CameraType.FIRST_PERSON);
-        gallery.settle();
-        // A villager made before the viewer is there is saved with its chunk and comes back as another entity.
+        this.gallery.look(view, CameraType.FIRST_PERSON);
+        this.gallery.settle();
+        // A villager made before the viewer is there is saved with its chunk and comes back as
+        // another entity.
         final Villager villager =
-                gallery.server()
+                this.gallery
+                        .server()
                         .computeOnServer(
                                 server -> {
                                     final ServerLevel level = server.overworld();
-                                    SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
-                                    SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
+                                    SmartTradesConfigManager.config()
+                                            .setMaxEnchantedBookTrades(true);
+                                    SmartTradesConfigManager.config()
+                                            .setMaxEnchantedItemTrades(true);
                                     final Vec3 at = view.at(VILLAGER_DISTANCE, 0.0D, 0.0D);
                                     final Villager found =
                                             SmartTradesShowcase.generatedVillager(
@@ -148,9 +153,9 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                                     found.setYHeadRot(yaw);
                                     return found;
                                 });
-        gallery.aimAt(villager, VILLAGER_FACE);
-        gallery.context().waitTicks(ITEM_NAME_TICKS);
-        ClientGameTestCommands.clearChat(gallery.context());
+        this.gallery.aimAt(villager, VILLAGER_FACE);
+        this.gallery.context().waitTicks(ITEM_NAME_TICKS);
+        ClientGameTestCommands.clearChat(this.gallery.context());
         return villager;
     }
 
@@ -163,8 +168,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
         final BlockPos back = feet.relative(ahead, 4);
         for (int side = -2; side <= 2; side++) {
             final BlockPos shelf = back.relative(right, side);
-            final Block block =
-                    Math.abs(side) == 2 ? Blocks.STRIPPED_OAK_LOG : Blocks.BOOKSHELF;
+            final Block block = Math.abs(side) == 2 ? Blocks.STRIPPED_OAK_LOG : Blocks.BOOKSHELF;
             level.setBlockAndUpdate(shelf, block.defaultBlockState());
             level.setBlockAndUpdate(shelf.above(), block.defaultBlockState());
         }
@@ -180,18 +184,20 @@ public final class SmartTradesGallery implements FabricClientGameTest {
 
     /** Opens the trades with a right click and rests the cursor on the enchanted result. */
     private void openOffer(final Villager villager, final boolean book) {
-        final ClientGameTestContext context = gallery.context();
+        final ClientGameTestContext context = this.gallery.context();
         context.getInput().pressKey(options -> options.keyUse);
         context.waitForScreen(MerchantScreen.class);
         final int row =
-                gallery.server()
+                this.gallery
+                        .server()
                         .computeOnServer(
                                 _ -> {
                                     final ItemStack wanted =
                                             SmartTradesShowcase.firstEnchantedTrade(villager, book);
                                     final MerchantOffers offers = villager.getOffers();
                                     for (int index = 0; index < offers.size(); index++) {
-                                        if (ItemStack.matches(offers.get(index).getResult(), wanted)) {
+                                        if (ItemStack.matches(
+                                                offers.get(index).getResult(), wanted)) {
                                             return index;
                                         }
                                     }
@@ -203,7 +209,8 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                                 new Vec2(
                                         (client.getWindow().getGuiScaledWidth() - SCREEN_WIDTH) / 2
                                                 + RESULT_X,
-                                        (client.getWindow().getGuiScaledHeight() - SCREEN_HEIGHT) / 2
+                                        (client.getWindow().getGuiScaledHeight() - SCREEN_HEIGHT)
+                                                        / 2
                                                 + FIRST_OFFER_Y
                                                 + row * OFFER_HEIGHT));
         ClientGameTestMouse.glideTo(context, result);
@@ -211,7 +218,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
     }
 
     private void sneakClick(final String reply) {
-        final ClientGameTestContext context = gallery.context();
+        final ClientGameTestContext context = this.gallery.context();
         context.getInput().holdKey(options -> options.keyShift);
         try {
             context.waitTicks(REPLY_TICKS);
@@ -223,22 +230,23 @@ public final class SmartTradesGallery implements FabricClientGameTest {
     }
 
     private void closeScreen() {
-        gallery.context().runOnClient(client -> client.player.closeContainer());
-        gallery.context().waitTicks(REPLY_TICKS);
+        this.gallery.context().runOnClient(client -> client.player.closeContainer());
+        this.gallery.context().waitTicks(REPLY_TICKS);
         ClientGameTestScenes.require(
-                gallery.context().computeOnClient(client -> client.gui.screen() == null),
+                this.gallery.context().computeOnClient(client -> client.gui.screen() == null),
                 "The trading screen must be closed");
     }
 
     private void close(final Entity villager) {
-        gallery.context()
+        this.gallery
+                .context()
                 .runOnClient(
                         client -> {
                             if (client.gui.screen() != null) {
                                 client.player.closeContainer();
                             }
                         });
-        gallery.onServer(_ -> villager.discard());
+        this.gallery.onServer(_ -> villager.discard());
     }
 
     private static GalleryKit trader() {
