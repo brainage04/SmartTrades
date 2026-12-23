@@ -1,4 +1,6 @@
 {
+	"config.smarttrades.max_enchanted_book_trades": "Max Enchanted Book Trades",
+	"config.smarttrades.max_enchanted_item_trades": "Max Enchanted Item Trades",
 	"smarttrades.button.reroll": "Reroll trades",
 	"smarttrades.button.filter": "Toggle filter",
 	"smarttrades.reroll.open_screen": "Open a villager trading screen before using this reroll command.",

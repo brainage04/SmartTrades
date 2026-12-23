@@ -21,6 +21,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.minecraft.resources.Identifier;
@@ -80,6 +81,10 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                 FunctionCommand.modifySenderForExecution(owner.createCommandSourceStack()),
                 false,
                 "function called by owner");
+        checkConfig(
+                Commands.createCompilationContext(LevelBasedPermissionSet.OWNER),
+                false,
+                "function compiled at level 4");
         checkConfig(
                 guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER),
                 true,
