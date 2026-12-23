@@ -1,30 +1,40 @@
 package io.github.brainage04.smarttrades;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.CommandBlockEntity;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class SmartTradesClientGameTest implements FabricClientGameTest {
@@ -47,8 +57,52 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
             };
     private static final List<String> CONTROL_LABELS = List.of("Reroll trades", "Toggle filter");
 
+    private static void checkConfigAccess(final MinecraftServer server) {
+        server.getWorldData().setAllowCommands(false);
+        final ServerPlayer owner = server.getPlayerList().getPlayers().getFirst();
+        final ServerPlayer guest =
+                new ServerPlayer(
+                        server,
+                        owner.level(),
+                        new GameProfile(UUID.randomUUID(), "LanGuest"),
+                        owner.clientInformation());
+        final CommandSourceStack block =
+                new CommandBlockEntity(BlockPos.ZERO, Blocks.COMMAND_BLOCK.defaultBlockState())
+                        .getCommandBlock()
+                        .createCommandSourceStack(owner.level(), CommandSource.NULL);
+        checkConfig(owner.createCommandSourceStack(), true, "owner with cheats off");
+        checkConfig(guest.createCommandSourceStack(), false, "LAN guest");
+        checkConfig(block, false, "command block");
+        checkConfig(block.withEntity(owner), false, "command block executing as owner");
+        checkConfig(server.getFunctions().getGameLoopSender().withEntity(owner), false, "function");
+        checkConfig(
+                guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.ADMIN),
+                true,
+                "operator");
+    }
+
+    private static void checkConfig(
+            final CommandSourceStack source, final boolean allowed, final String role) {
+        try {
+            source.getServer()
+                    .getCommands()
+                    .getDispatcher()
+                    .execute("smarttrades config status", source.withSuppressedOutput());
+            if (!allowed) {
+                throw new AssertionError(role + " could use config");
+            }
+        } catch (final CommandSyntaxException denied) {
+            if (allowed) {
+                throw new AssertionError(role + " could not use config", denied);
+            }
+        }
+    }
+
     @Override
     public void runTest(final ClientGameTestContext context) {
+        try (final TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getServer().runOnServer(SmartTradesClientGameTest::checkConfigAccess);
+        }
         ClientGameTestServers.withDedicatedServer(
                 context,
                 ClientGameTestServers.flatServerProperties(),
