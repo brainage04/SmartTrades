@@ -31,6 +31,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
@@ -1237,7 +1238,15 @@ public final class SmartTradesGameTests {
             helper.assertTrue(
                     SmartTradesConfigManager.config().maxEnchantedBookTrades(),
                     "Toggle must flip the setting");
-            configCommand(helper, operator, "config max_enchanted_item_trades status");
+            fixture.clearMessages();
+            configCommand(
+                    helper,
+                    player.withPermission(PermissionSet.ALL_PERMISSIONS),
+                    "config max_enchanted_item_trades status");
+            helper.assertTrue(
+                    fixture.received("[SmartTrades] Max Enchanted Item Trades: enabled"),
+                    "The reply must show the setting's name, not its key: "
+                            + fixture.messageTexts());
             configCommand(helper, operator, "config status");
             configCommand(helper, operator, "config");
 
