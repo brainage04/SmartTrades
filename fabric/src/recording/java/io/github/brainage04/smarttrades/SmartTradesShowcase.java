@@ -42,7 +42,7 @@ public final class SmartTradesShowcase {
 
     public static void stage(final MinecraftServer server) {
         final ServerLevel level = server.overworld();
-        // film-setting: the trades shown are the ones these settings make
+        // film-setting: the trades shown need these settings
         SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
         SmartTradesConfigManager.config().setMaxEnchantedItemTrades(true);
         final ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
