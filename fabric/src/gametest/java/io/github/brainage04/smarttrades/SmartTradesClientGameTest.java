@@ -81,10 +81,15 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                 FunctionCommand.modifySenderForExecution(owner.createCommandSourceStack()),
                 false,
                 "function called by owner");
-        checkConfig(
-                Commands.createCompilationContext(LevelBasedPermissionSet.OWNER),
-                false,
-                "function compiled at level 4");
+        if (!server.getCommands()
+                .getDispatcher()
+                .parse(
+                        "smarttrades config status",
+                        Commands.createCompilationContext(LevelBasedPermissionSet.OWNER))
+                .getReader()
+                .canRead()) {
+            throw new AssertionError("A function compiled at level 4 could use config");
+        }
         checkConfig(
                 guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER),
                 true,
