@@ -1,9 +1,15 @@
 package io.github.brainage04.smarttrades;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -122,6 +128,7 @@ public final class TradeRerollService {
             return false;
         }
 
+        introduce(player);
         final MerchantOffers offers = villager.getOffers();
         final Optional<TradeFilter> protectedBy =
                 PlayerTradeFilters.shared().protectedBy(player, offers);
@@ -133,6 +140,19 @@ public final class TradeRerollService {
                                 "smarttrades.reroll.protected",
                                 "Reroll blocked: this villager offers your protected trade: %s.",
                                 protectedBy.get().description(player.registryAccess())));
+                final String command =
+                        "/smarttrades filter remove " + protectedBy.get().commandArguments();
+                player.sendSystemMessage(
+                        Component.translatableWithFallback(
+                                        "smarttrades.reroll.anyway",
+                                        "To reroll it anyway, %s first.",
+                                        clickable(
+                                                Component.translatableWithFallback(
+                                                        "smarttrades.reroll.unprotect",
+                                                        "[remove this protection]"),
+                                                command,
+                                                new ClickEvent.RunCommand(command)))
+                                .withStyle(ChatFormatting.RED));
             }
             return false;
         }
@@ -151,6 +171,43 @@ public final class TradeRerollService {
             menu.broadcastChanges();
         }
         return true;
+    }
+
+    /** Tells a player once, on their first trade or reroll, what is protected from the start. */
+    public static void introduce(final ServerPlayer player) {
+        final PlayerTradeFilters filters = PlayerTradeFilters.shared();
+        final List<Identifier> defaults = filters.defaults(player);
+        if (defaults.isEmpty() || !filters.introduce(player.getUUID())) {
+            return;
+        }
+        SmartTrades.FEEDBACK.neutral(
+                player,
+                Component.translatableWithFallback(
+                        "smarttrades.intro",
+                        "Here are the enchantments that stop accidental rerolls when a villager offers them:"));
+        player.sendSystemMessage(
+                Component.empty()
+                        .append(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
+                        .withStyle(ChatFormatting.YELLOW));
+        final String command = "/smarttrades filter";
+        player.sendSystemMessage(
+                Component.translatableWithFallback(
+                                "smarttrades.intro.change",
+                                "Change your own list with %s.",
+                                clickable(
+                                        Component.literal(command),
+                                        command + " <add|remove> <item> [enchantment]",
+                                        new ClickEvent.SuggestCommand(command + " ")))
+                        .withStyle(ChatFormatting.YELLOW));
+    }
+
+    private static Component clickable(
+            final MutableComponent label, final String hover, final ClickEvent click) {
+        return label.withStyle(
+                style ->
+                        style.withUnderlined(true)
+                                .withClickEvent(click)
+                                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
     }
 
     private static Component eligibilityFailure(

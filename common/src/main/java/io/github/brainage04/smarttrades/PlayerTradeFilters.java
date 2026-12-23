@@ -2,14 +2,22 @@ package io.github.brainage04.smarttrades;
 
 import io.github.brainage04.brainagelib.storage.JsonFile;
 import io.github.brainage04.brainagelib.storage.WorldPlayerStore;
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 /**
@@ -18,6 +26,9 @@ import net.minecraft.world.item.trading.MerchantOffers;
  */
 public final class PlayerTradeFilters {
     public static final String FILE_NAME = "smarttrades-players.json";
+
+    private static final Identifier ENCHANTED_BOOK =
+            BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK);
 
     private static final PlayerTradeFilters SHARED = new PlayerTradeFilters();
 
@@ -123,12 +134,43 @@ public final class PlayerTradeFilters {
         return this.remove(player.getUUID(), filter);
     }
 
+    /** Removes the player's own filter and, for an enchanted book, the server's default too. */
     synchronized Change remove(final UUID player, final TradeFilter filter) {
-        final PlayerFilters filters = this.store.get(player);
-        if (!filters.filters.remove(StoredFilter.of(filter))) {
-            return Change.UNCHANGED;
+        final PlayerFilters filters = this.store.getOrCreate(player);
+        final boolean removed = filters.filters.remove(StoredFilter.of(filter));
+        final String defaultId =
+                filter.item().equals(ENCHANTED_BOOK)
+                        ? filter.enchantment().map(Identifier::toString).orElse(null)
+                        : null;
+        final boolean dropped =
+                defaultId != null
+                        && activeDefaults(filters).contains(defaultId)
+                        && filters.removedDefaults.add(defaultId);
+        return removed || dropped ? new Change(true, this.save()) : Change.UNCHANGED;
+    }
+
+    /** The server's default enchantments that the player has not removed. */
+    public synchronized List<Identifier> defaults(final ServerPlayer player) {
+        return activeDefaults(this.store.get(player.getUUID())).stream()
+                .map(Identifier::parse)
+                .toList();
+    }
+
+    private static List<String> activeDefaults(final PlayerFilters filters) {
+        return SmartTradesConfigManager.config().defaultProtectedEnchantments().stream()
+                .filter(id -> !filters.removedDefaults.contains(id))
+                .toList();
+    }
+
+    /** True once for every player, the first time it is asked. */
+    synchronized boolean introduce(final UUID player) {
+        final PlayerFilters filters = this.store.getOrCreate(player);
+        if (filters.introduced) {
+            return false;
         }
-        return new Change(true, this.save());
+        filters.introduced = true;
+        this.save();
+        return true;
     }
 
     public Change clear(final ServerPlayer player) {
@@ -136,11 +178,13 @@ public final class PlayerTradeFilters {
     }
 
     synchronized Change clear(final UUID player) {
-        final PlayerFilters filters = this.store.get(player);
-        if (filters.filters.isEmpty()) {
+        final PlayerFilters filters = this.store.getOrCreate(player);
+        final List<String> defaults = activeDefaults(filters);
+        if (filters.filters.isEmpty() && defaults.isEmpty()) {
             return Change.UNCHANGED;
         }
         filters.filters.clear();
+        filters.removedDefaults.addAll(defaults);
         return new Change(true, this.save());
     }
 
@@ -155,18 +199,58 @@ public final class PlayerTradeFilters {
                 return Optional.of(filter);
             }
         }
+        return this.defaultProtectedBy(player, offers);
+    }
+
+    /**
+     * Defaults hold only enchanted books, and only at the enchantment's highest level, so that a
+     * Sharpness I book does not stop a reroll.
+     */
+    private synchronized Optional<TradeFilter> defaultProtectedBy(
+            final UUID player, final MerchantOffers offers) {
+        final List<String> defaults = activeDefaults(this.store.get(player));
+        for (final MerchantOffer offer : offers) {
+            if (!offer.getResult().is(Items.ENCHANTED_BOOK)) {
+                continue;
+            }
+            final ItemEnchantments stored =
+                    offer.getResult()
+                            .getOrDefault(
+                                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            for (final var entry : stored.entrySet()) {
+                final Identifier id =
+                        entry.getKey().unwrapKey().map(ResourceKey::identifier).orElse(null);
+                if (id != null
+                        && entry.getIntValue() >= entry.getKey().value().getMaxLevel()
+                        && defaults.contains(id.toString())) {
+                    return Optional.of(new TradeFilter(ENCHANTED_BOOK, Optional.of(id)));
+                }
+            }
+        }
         return Optional.empty();
     }
 
     /** One player's stored entry; Gson fills it in, so every field can arrive as null. */
     static final class PlayerFilters {
         private List<StoredFilter> filters = new ArrayList<>();
+        private Set<String> removedDefaults = new LinkedHashSet<>();
+        private boolean introduced;
 
         List<StoredFilter> filters() {
             return this.filters;
         }
 
         void normalize() {
+            final Set<String> removed = new LinkedHashSet<>();
+            if (this.removedDefaults != null) {
+                for (final String entry : this.removedDefaults) {
+                    final Identifier id = entry == null ? null : Identifier.tryParse(entry);
+                    if (id != null) {
+                        removed.add(id.toString());
+                    }
+                }
+            }
+            this.removedDefaults = removed;
             if (this.filters == null) {
                 this.filters = new ArrayList<>();
                 return;

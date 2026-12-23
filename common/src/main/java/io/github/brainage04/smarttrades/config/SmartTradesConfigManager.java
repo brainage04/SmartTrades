@@ -2,12 +2,17 @@ package io.github.brainage04.smarttrades.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import io.github.brainage04.brainagelib.storage.ConfigFile;
 import io.github.brainage04.smarttrades.SmartTrades;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.resources.Identifier;
 
 /**
  * The global {@code smarttrades.json}. A file that fails to load keeps the values in effect and is
@@ -59,6 +64,34 @@ public final class SmartTradesConfigManager {
                 throw new JsonParseException(setting.key() + " must be true or false");
             }
         }
-        return GSON.fromJson(object, SmartTradesConfig.class);
+        final JsonElement protectedIds =
+                object.get(SmartTradesConfig.DEFAULT_PROTECTED_ENCHANTMENTS_KEY);
+        final List<String> ids = protectedIds == null ? null : enchantmentIds(protectedIds);
+        final SmartTradesConfig config = GSON.fromJson(object, SmartTradesConfig.class);
+        if (ids != null) {
+            config.setDefaultProtectedEnchantments(ids);
+        }
+        return config;
+    }
+
+    private static List<String> enchantmentIds(final JsonElement element) {
+        if (!(element instanceof JsonArray array)) {
+            throw new JsonParseException(
+                    SmartTradesConfig.DEFAULT_PROTECTED_ENCHANTMENTS_KEY
+                            + " must be a list of enchantment IDs");
+        }
+        final Set<String> ids = new LinkedHashSet<>();
+        for (final JsonElement entry : array) {
+            final Identifier id =
+                    entry.isJsonPrimitive() ? Identifier.tryParse(entry.getAsString()) : null;
+            if (id == null) {
+                throw new JsonParseException(
+                        SmartTradesConfig.DEFAULT_PROTECTED_ENCHANTMENTS_KEY
+                                + " contains an invalid enchantment ID: "
+                                + entry);
+            }
+            ids.add(id.toString());
+        }
+        return List.copyOf(ids);
     }
 }

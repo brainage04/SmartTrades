@@ -79,7 +79,12 @@ final class SmartTradesConfigCommand {
             SmartTrades.FEEDBACK.neutral(
                     source, "%s: %s", setting.key(), state(setting.get(config)));
         }
-        return EnumSmartTradesSetting.values().length;
+        SmartTrades.FEEDBACK.neutral(
+                source,
+                "%s: %s",
+                SmartTradesConfig.DEFAULT_PROTECTED_ENCHANTMENTS_KEY,
+                String.join(", ", config.defaultProtectedEnchantments()));
+        return EnumSmartTradesSetting.values().length + 1;
     }
 
     private static int showOne(

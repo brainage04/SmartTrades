@@ -136,6 +136,10 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                         context.waitTicks(20);
                         SmartTradesShowcase.showMaxBook(context);
 
+                        server.runOnServer(
+                                s ->
+                                        PlayerTradeFilters.shared()
+                                                .clear(s.getPlayerList().getPlayers().getFirst()));
                         server.runOnServer(SmartTradesClientGameTest::openMerchantScreen);
                         context.waitForScreen(MerchantScreen.class);
                         context.waitFor(

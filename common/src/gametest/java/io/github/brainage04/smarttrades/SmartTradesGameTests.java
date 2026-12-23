@@ -24,6 +24,7 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -464,6 +465,118 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
+    public static void defaultsProtectOnlyBooksAtTheHighestLevel(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        final Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
+        final Holder<Enchantment> knockback = enchantments.getOrThrow(Enchantments.KNOCKBACK);
+        final int highest = sharpness.value().getMaxLevel();
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper);
+                GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player = fixture.player();
+            final Villager villager =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
+
+            villager.setOffers(bookOffer(sharpness, highest - 1));
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "A lower level must not block a reroll");
+            villager.setOffers(bookOffer(knockback, knockback.value().getMaxLevel()));
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "An enchantment outside the list must not block a reroll");
+            villager.setOffers(
+                    offerOf(
+                            enchantedStack(
+                                    new ItemStack(Items.DIAMOND_SWORD),
+                                    DataComponents.ENCHANTMENTS,
+                                    sharpness,
+                                    highest)));
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "Enchanted gear must not block a reroll");
+
+            villager.setOffers(bookOffer(sharpness, highest));
+            helper.assertTrue(
+                    deniedWith(fixture, villager, "smarttrades.reroll.protected"),
+                    "A default at its highest level must block a reroll");
+            final String link =
+                    fixture.messages().stream()
+                            .flatMap(message -> message.toFlatList().stream())
+                            .map(part -> part.getStyle().getClickEvent())
+                            .filter(ClickEvent.RunCommand.class::isInstance)
+                            .map(click -> ((ClickEvent.RunCommand) click).command())
+                            .findFirst()
+                            .orElse("");
+            helper.assertValueEqual(
+                    link,
+                    "/smarttrades filter remove minecraft:enchanted_book minecraft:sharpness",
+                    "the link that lifts the protection");
+            helper.assertTrue(
+                    command(player, link.substring("/smarttrades ".length())) == 1,
+                    "The link must remove the default");
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "A removed default must not block a reroll");
+
+            villager.setOffers(bookOffer(sharpness, highest));
+            helper.assertTrue(
+                    deniedWith(otherFixture, villager, "smarttrades.reroll.protected"),
+                    "One player's removal must not change another player's defaults");
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 40)
+    public static void theFirstTradeOrRerollIntroducesTheDefaultsOnce(final GameTestHelper helper) {
+        try (GameTestPlayer trader = GameTestPlayer.mock(helper);
+                GameTestPlayer reroller = GameTestPlayer.mock(helper)) {
+            final Villager villager =
+                    createVillager(
+                            helper, helper.getLevel(), VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
+            villager.setOffers(paperOffer());
+            trader.clearMessages();
+            villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
+            helper.assertTrue(
+                    toldWith(trader, "smarttrades.intro"),
+                    "Opening trades for the first time must introduce the defaults");
+            helper.assertTrue(
+                    trader.messages().stream()
+                            .anyMatch(message -> message.getString().startsWith("Mending, ")),
+                    "The introduction must name the enchantments");
+            villager.setTradingPlayer(null);
+            trader.clearMessages();
+            villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
+            helper.assertTrue(
+                    !toldWith(trader, "smarttrades.intro"), "The introduction must come only once");
+            villager.setTradingPlayer(null);
+
+            reroller.clearMessages();
+            TradeRerollService.reroll(reroller.player(), villager, false);
+            helper.assertTrue(
+                    toldWith(reroller, "smarttrades.intro"),
+                    "Another player's first reroll must introduce the defaults");
+        }
+        helper.succeed();
+    }
+
+    private static MerchantOffers bookOffer(
+            final Holder<Enchantment> enchantment, final int enchantmentLevel) {
+        return offerOf(
+                enchantedStack(
+                        new ItemStack(Items.ENCHANTED_BOOK),
+                        DataComponents.STORED_ENCHANTMENTS,
+                        enchantment,
+                        enchantmentLevel));
+    }
+
+    private static MerchantOffers offerOf(final ItemStack result) {
+        final MerchantOffers offers = new MerchantOffers();
+        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD), result, 1, 1, 0));
+        return offers;
+    }
+
+    @ServerGameTest(maxTicks = 40)
     public static void filterCommandsValidateAndIsolatePlayers(final GameTestHelper helper) {
         try (GameTestPlayer playerFixture = GameTestPlayer.mock(helper);
                 GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
@@ -471,8 +584,17 @@ public final class SmartTradesGameTests {
             final ServerPlayer other = otherFixture.player();
             final PlayerTradeFilters filters = PlayerTradeFilters.shared();
             try {
+                final int defaults = filters.defaults(player).size();
+                helper.assertTrue(defaults == 15, "Every player starts with 15 protections");
                 helper.assertTrue(
-                        command(player, "filter list") == 0, "New players have no filters");
+                        command(player, "filter list") == defaults,
+                        "The list must report the default protections");
+                filters.clear(player);
+                helper.assertTrue(
+                        command(player, "filter list") == 0, "Clearing drops the defaults too");
+                helper.assertTrue(
+                        filters.defaults(other).size() == defaults,
+                        "Clearing must not change another player's defaults");
                 helper.assertTrue(
                         command(player, "filter add minecraft:enchanted_book minecraft:mending")
                                 == 1,
@@ -904,6 +1026,7 @@ public final class SmartTradesGameTests {
                     createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
             try {
                 withinRange.snapTo(player.getX(), player.getY() + 10.0, player.getZ());
+                withinRange.setOffers(paperOffer());
                 withinRange.setTradingPlayer(player);
                 helper.assertTrue(
                         withinRange.stillValid(player),
@@ -1248,11 +1371,7 @@ public final class SmartTradesGameTests {
     }
 
     private static MerchantOffers paperOffer() {
-        final MerchantOffers offers = new MerchantOffers();
-        offers.add(
-                new MerchantOffer(
-                        new ItemCost(Items.EMERALD), new ItemStack(Items.PAPER), 1, 1, 0));
-        return offers;
+        return offerOf(new ItemStack(Items.PAPER));
     }
 
     private static boolean offersPaper(final Villager villager) {
