@@ -496,6 +496,10 @@ public final class SmartTradesGameTests {
                     TradeRerollService.reroll(player, villager, false),
                     "Enchanted gear must not block a reroll");
 
+            villager.setOffers(bookOffer(sharpness, highest + 1));
+            helper.assertTrue(
+                    !TradeRerollService.reroll(player, villager, false),
+                    "A level above the highest must block a reroll too");
             villager.setOffers(bookOffer(sharpness, highest));
             helper.assertTrue(
                     deniedWith(fixture, villager, "smarttrades.reroll.protected"),

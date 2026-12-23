@@ -7,7 +7,6 @@ import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -150,7 +149,6 @@ public final class TradeRerollService {
                                                 Component.translatableWithFallback(
                                                         "smarttrades.reroll.unprotect",
                                                         "[remove this protection]"),
-                                                command,
                                                 new ClickEvent.RunCommand(command)))
                                 .withStyle(ChatFormatting.RED));
             }
@@ -196,18 +194,12 @@ public final class TradeRerollService {
                                 "Change your own list with %s.",
                                 clickable(
                                         Component.literal(command),
-                                        command + " <add|remove> <item> [enchantment]",
                                         new ClickEvent.SuggestCommand(command + " ")))
                         .withStyle(ChatFormatting.YELLOW));
     }
 
-    private static Component clickable(
-            final MutableComponent label, final String hover, final ClickEvent click) {
-        return label.withStyle(
-                style ->
-                        style.withUnderlined(true)
-                                .withClickEvent(click)
-                                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
+    private static Component clickable(final MutableComponent label, final ClickEvent click) {
+        return label.withStyle(style -> style.withUnderlined(true).withClickEvent(click));
     }
 
     private static Component eligibilityFailure(
