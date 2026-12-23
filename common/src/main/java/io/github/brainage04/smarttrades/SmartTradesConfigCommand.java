@@ -51,16 +51,23 @@ final class SmartTradesConfigCommand {
                                                                         .config()))));
     }
 
+    /**
+     * Operators and the owner of a single-player world. Not command blocks, signs and functions,
+     * since one file applies to every world.
+     */
     private static boolean canConfigure(final CommandSourceStack source) {
-        if (Commands.LEVEL_ADMINS.check(source.permissions())) {
-            return true;
+        // Functions run silent (FunctionCommand.java:107).
+        if (source.isSilent()) {
+            return false;
         }
         final ServerPlayer player = source.getPlayer();
-        // /execute as changes the entity, not the sender (CommandSourceStack.java:149-176).
-        return player != null
-                && !source.isSilent()
-                && source.getServer().isSingleplayerOwner(player.nameAndId())
-                && source.withSource(player.commandSource()) == source;
+        // A sign or /execute as names a player who did not send the command.
+        if (player != null && source.withSource(player.commandSource()) == source) {
+            return Commands.LEVEL_GAMEMASTERS.check(source.permissions())
+                    || source.getServer().isSingleplayerOwner(player.nameAndId());
+        }
+        // The console and RCON. A command block has level 2.
+        return Commands.LEVEL_OWNERS.check(source.permissions());
     }
 
     private static int showAll(final CommandSourceStack source) {

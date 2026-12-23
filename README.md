@@ -33,7 +33,7 @@ SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that imp
 - `/smarttrades config <setting> <enable|disable|toggle>` - changes a setting and saves it
 - `/smarttrades config reload` - reloads both config files
 
-In single-player, you can use the `config` commands in your own world with cheats off. On servers, you need permission level 3.
+The `config` commands are for operators (level 2 or higher). In single-player, you can use them in your own world with cheats off.
 
 Listed in [BrainageLib's](https://github.com/brainage04/BrainageLib#commands) `/brainagelib` help and first-join notice.
 

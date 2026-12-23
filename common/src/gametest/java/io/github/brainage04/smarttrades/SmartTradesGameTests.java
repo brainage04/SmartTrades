@@ -1049,7 +1049,7 @@ public final class SmartTradesGameTests {
         final CommandDispatcher<CommandSourceStack> dispatcher =
                 helper.getLevel().getServer().getCommands().getDispatcher();
         final CommandSourceStack operator =
-                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+                helper.getLevel().getServer().createCommandSourceStack();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final CommandSourceStack player =
                     fixture.player().createCommandSourceStack().withSuppressedOutput();
@@ -1139,7 +1139,7 @@ public final class SmartTradesGameTests {
     public static void filtersPersistToTheConfigFileAndReload(final GameTestHelper helper) {
         final PlayerTradeFilters filters = PlayerTradeFilters.shared();
         final CommandSourceStack operator =
-                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+                helper.getLevel().getServer().createCommandSourceStack();
         final Path file = filters.file();
         helper.assertTrue(file != null, "The server start must have loaded the filter file");
         final String original = readFile(file);

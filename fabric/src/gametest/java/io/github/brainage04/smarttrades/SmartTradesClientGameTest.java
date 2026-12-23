@@ -81,11 +81,14 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                 false,
                 "function called by owner");
         checkConfig(
-                guest.createCommandSourceStack()
-                        .withPermission(LevelBasedPermissionSet.ADMIN)
-                        .withSuppressedOutput(),
+                guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER),
                 true,
-                "operator");
+                "level 2 operator");
+        checkConfig(
+                guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.MODERATOR),
+                false,
+                "level 1 player");
+        checkConfig(server.createCommandSourceStack(), true, "console");
     }
 
     private static void checkConfig(
