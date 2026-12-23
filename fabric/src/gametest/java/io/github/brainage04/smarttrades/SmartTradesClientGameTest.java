@@ -93,15 +93,11 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
             throw new AssertionError("A function compiled at level 4 could use config");
         }
         checkConfig(
-                guest.createCommandSourceStack()
-                        .withPermission(LevelBasedPermissionSet.GAMEMASTER)
-                        .withSuppressedOutput(),
+                guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER),
                 true,
                 "level 2 operator");
         checkConfig(
-                guest.createCommandSourceStack()
-                        .withPermission(LevelBasedPermissionSet.MODERATOR)
-                        .withSuppressedOutput(),
+                guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.MODERATOR),
                 false,
                 "level 1 player");
         checkConfig(server.createCommandSourceStack(), true, "console");
