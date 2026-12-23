@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
@@ -30,7 +31,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-/** Takes the five store pictures of SmartTrades. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class SmartTradesGallery implements FabricClientGameTest {
     // The places are picked for the clearing-frozen-peak-ring world in gallery-worlds.json.
@@ -40,7 +40,6 @@ public final class SmartTradesGallery implements FabricClientGameTest {
 
     private static final int ITEM_NAME_TICKS = 45;
     private static final int REPLY_TICKS = 4;
-    // A novice offers two of its trades, so one reroll can leave the book out.
     private static final int MOST_EXTRA_REROLLS = 30;
     private static final int TOOLTIP_TICKS = 6;
     private static final double VILLAGER_DISTANCE = 2.4D;
@@ -127,6 +126,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                 if (extra == MOST_EXTRA_REROLLS) {
                     throw new AssertionError("No other book in " + extra + " more rerolls");
                 }
+                this.waitOutTheCooldown();
                 this.reroll();
             }
             this.openOffer(librarian, true);
@@ -140,6 +140,17 @@ public final class SmartTradesGallery implements FabricClientGameTest {
         ClientGameTestCommands.clearChat(this.gallery.context());
         this.sneakClick("Villager trades rerolled.");
         this.gallery.context().waitTicks(REPLY_TICKS);
+    }
+
+    private void waitOutTheCooldown() {
+        final int over = this.serverTick() + TradeRerollService.REROLL_COOLDOWN_TICKS;
+        while (this.serverTick() < over) {
+            this.gallery.context().waitTick();
+        }
+    }
+
+    private int serverTick() {
+        return this.gallery.server().computeOnServer(MinecraftServer::getTickCount);
     }
 
     private boolean offersAnotherBook(final Villager librarian, final String enchantment) {
