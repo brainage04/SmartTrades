@@ -567,11 +567,27 @@ public final class SmartTradesGameTests {
                     !toldWith(trader, "smarttrades.intro"), "The introduction must come only once");
             villager.setTradingPlayer(null);
 
+            final ServerPlayer player = reroller.player();
+            final PlayerTradeFilters filters = PlayerTradeFilters.shared();
+            filters.clear(player);
+            filters.add(player, TradeFilter.fromStack(new ItemStack(Items.BOOK)));
             reroller.clearMessages();
-            TradeRerollService.reroll(reroller.player(), villager, false);
+            villager.interact(player, InteractionHand.MAIN_HAND, villager.position());
+            helper.assertTrue(
+                    !toldWith(reroller, "smarttrades.intro"),
+                    "A player who dropped the defaults needs no introduction to them");
+            villager.setTradingPlayer(null);
+
+            config.setDefaultProtectedEnchantments(List.of("minecraft:knockback"));
+            reroller.clearMessages();
+            try {
+                TradeRerollService.reroll(player, villager, false);
+            } finally {
+                config.setDefaultProtectedEnchantments(configured);
+            }
             helper.assertTrue(
                     toldWith(reroller, "smarttrades.intro"),
-                    "Another player's first reroll must introduce the defaults");
+                    "The first reroll with an applicable default must introduce it");
         }
         helper.succeed();
     }
