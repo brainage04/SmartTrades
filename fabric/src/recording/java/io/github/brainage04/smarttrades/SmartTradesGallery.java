@@ -8,6 +8,7 @@ import io.github.brainage04.minecraftmodconventions.GalleryKit;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
@@ -29,7 +30,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-/** Takes the four store pictures of SmartTrades. */
+/** Takes the five store pictures of SmartTrades. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class SmartTradesGallery implements FabricClientGameTest {
     // The places are picked for the clearing-frozen-peak-ring world in gallery-worlds.json.
@@ -39,6 +40,8 @@ public final class SmartTradesGallery implements FabricClientGameTest {
 
     private static final int ITEM_NAME_TICKS = 45;
     private static final int REPLY_TICKS = 4;
+    // A novice offers two of its trades, so one reroll can leave the book out.
+    private static final int MOST_EXTRA_REROLLS = 30;
     private static final int TOOLTIP_TICKS = 6;
     private static final double VILLAGER_DISTANCE = 2.4D;
     private static final double VILLAGER_FACE = 1.5D;
@@ -63,19 +66,24 @@ public final class SmartTradesGallery implements FabricClientGameTest {
         final boolean book = this.gallery.wants("01-max-level-book");
         final boolean filter = this.gallery.wants("02-filter-protects-a-trade");
         final boolean reroll = this.gallery.wants("03-reroll-with-an-emerald");
-        if (book || filter || reroll) {
-            this.librarian(book, filter, reroll);
+        final boolean rerolled = this.gallery.wants("04-trade-after-the-reroll");
+        if (book || filter || reroll || rerolled) {
+            this.librarian(book, filter, reroll, rerolled);
         }
-        if (this.gallery.wants("04-max-level-sword")) {
+        if (this.gallery.wants("05-max-level-sword")) {
             final Villager smith =
                     this.meet(SMITHY, VillagerProfession.WEAPONSMITH, false, Blocks.GRINDSTONE);
             this.openOffer(smith, false);
-            this.gallery.capture("04-max-level-sword");
+            this.gallery.capture("05-max-level-sword");
             this.close(smith);
         }
     }
 
-    private void librarian(final boolean book, final boolean filter, final boolean reroll) {
+    private void librarian(
+            final boolean book,
+            final boolean filter,
+            final boolean reroll,
+            final boolean rerolled) {
         final Villager librarian =
                 this.meet(LIBRARY, VillagerProfession.LIBRARIAN, true, Blocks.LECTERN);
         if (book) {
@@ -108,13 +116,50 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                     this.gallery.context(), "smarttrades filter remove" + entry);
             this.gallery.context().waitTicks(ITEM_NAME_TICKS);
         }
-        if (reroll) {
-            ClientGameTestCommands.clearChat(this.gallery.context());
-            this.sneakClick("Villager trades rerolled.");
-            this.gallery.context().waitTicks(REPLY_TICKS);
-            this.gallery.capture("03-reroll-with-an-emerald");
+        if (reroll || rerolled) {
+            this.reroll();
+            if (reroll) {
+                this.gallery.capture("03-reroll-with-an-emerald");
+            }
+        }
+        if (rerolled) {
+            for (int extra = 0; !this.offersAnotherBook(librarian, enchantment); extra++) {
+                if (extra == MOST_EXTRA_REROLLS) {
+                    throw new AssertionError("No other book in " + extra + " more rerolls");
+                }
+                this.reroll();
+            }
+            this.openOffer(librarian, true);
+            this.gallery.capture("04-trade-after-the-reroll");
+            this.closeScreen();
         }
         this.close(librarian);
+    }
+
+    private void reroll() {
+        ClientGameTestCommands.clearChat(this.gallery.context());
+        this.sneakClick("Villager trades rerolled.");
+        this.gallery.context().waitTicks(REPLY_TICKS);
+    }
+
+    private boolean offersAnotherBook(final Villager librarian, final String enchantment) {
+        return this.gallery
+                .server()
+                .computeOnServer(
+                        _ ->
+                                librarian.getOffers().stream()
+                                        .map(
+                                                offer ->
+                                                        offer.getResult()
+                                                                .get(
+                                                                        DataComponents
+                                                                                .STORED_ENCHANTMENTS))
+                                        .filter(Objects::nonNull)
+                                        .flatMap(stored -> stored.keySet().stream())
+                                        .anyMatch(
+                                                held ->
+                                                        !held.getRegisteredName()
+                                                                .equals(enchantment)));
     }
 
     /** The villager stands at its stall in front of the viewer, who holds emeralds. */
