@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -149,10 +150,12 @@ public final class PlayerTradeFilters {
         return removed || dropped ? new Change(true, this.save()) : Change.UNCHANGED;
     }
 
-    /** The server's default enchantments that the player has not removed. */
+    /** The server's default enchantments that exist and that the player has not removed. */
     public synchronized List<Identifier> defaults(final ServerPlayer player) {
+        final var enchantments = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         return activeDefaults(this.store.get(player.getUUID())).stream()
                 .map(Identifier::parse)
+                .filter(enchantments::containsKey)
                 .toList();
     }
 
@@ -203,8 +206,8 @@ public final class PlayerTradeFilters {
     }
 
     /**
-     * Defaults hold only enchanted books, and only at the enchantment's highest level, so that a
-     * Sharpness I book does not stop a reroll.
+     * Defaults hold only enchanted books, and only from the enchantment's highest level up, so that
+     * a Sharpness I book does not stop a reroll.
      */
     private synchronized Optional<TradeFilter> defaultProtectedBy(
             final UUID player, final MerchantOffers offers) {

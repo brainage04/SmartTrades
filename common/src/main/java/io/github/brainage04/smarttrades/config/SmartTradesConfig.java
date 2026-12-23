@@ -11,7 +11,6 @@ public final class SmartTradesConfig {
     public static final String DEFAULT_PROTECTED_ENCHANTMENTS_KEY =
             "default_protected_enchantments";
 
-    /** Enchantments that are wanted by nearly every player, and that few avoid on purpose. */
     private static final String WANTED_BY_NEARLY_EVERYONE =
             """
             mending unbreaking protection feather_falling

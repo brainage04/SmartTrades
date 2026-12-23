@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
 import io.github.brainage04.brainagelib.storage.ConfigFile;
 import io.github.brainage04.smarttrades.SmartTrades;
 import java.nio.file.Path;
@@ -83,7 +84,9 @@ public final class SmartTradesConfigManager {
         final Set<String> ids = new LinkedHashSet<>();
         for (final JsonElement entry : array) {
             final Identifier id =
-                    entry.isJsonPrimitive() ? Identifier.tryParse(entry.getAsString()) : null;
+                    entry instanceof JsonPrimitive value && value.isString()
+                            ? Identifier.tryParse(value.getAsString())
+                            : null;
             if (id == null) {
                 throw new JsonParseException(
                         SmartTradesConfig.DEFAULT_PROTECTED_ENCHANTMENTS_KEY

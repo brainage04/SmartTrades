@@ -92,7 +92,8 @@ class SmartTradesConfigManagerTest {
         assertEquals(
                 List.of("minecraft:mending"),
                 SmartTradesConfigManager.config().defaultProtectedEnchantments());
-        for (final String invalid : List.of("null", "\"mending\"", "[null]", "[\"Not An Id\"]")) {
+        for (final String invalid :
+                List.of("null", "\"mending\"", "[null]", "[true]", "[5]", "[\"Not An Id\"]")) {
             Files.writeString(this.file(), "{\"default_protected_enchantments\": " + invalid + "}");
             assertFalse(SmartTradesConfigManager.reload(), invalid);
         }

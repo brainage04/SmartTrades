@@ -584,6 +584,16 @@ public final class SmartTradesGameTests {
             final ServerPlayer other = otherFixture.player();
             final PlayerTradeFilters filters = PlayerTradeFilters.shared();
             try {
+                final SmartTradesConfig config = SmartTradesConfigManager.config();
+                final List<String> configured = config.defaultProtectedEnchantments();
+                config.setDefaultProtectedEnchantments(List.of("smarttrades:missing"));
+                try {
+                    helper.assertTrue(
+                            command(player, "filter list") == 0,
+                            "An enchantment that does not exist must not be listed");
+                } finally {
+                    config.setDefaultProtectedEnchantments(configured);
+                }
                 final int defaults = filters.defaults(player).size();
                 helper.assertTrue(defaults == 15, "Every player starts with 15 protections");
                 helper.assertTrue(
