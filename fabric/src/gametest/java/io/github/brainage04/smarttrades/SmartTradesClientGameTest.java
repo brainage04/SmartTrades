@@ -68,6 +68,8 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                         owner.level(),
                         new GameProfile(UUID.randomUUID(), "LanGuest"),
                         owner.clientInformation());
+        // A reply to the guest needs somewhere to go.
+        guest.connection = owner.connection;
         final CommandSourceStack block =
                 new CommandBlockEntity(BlockPos.ZERO, Blocks.COMMAND_BLOCK.defaultBlockState())
                         .getCommandBlock()
