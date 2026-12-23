@@ -139,6 +139,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                         .computeOnServer(
                                 server -> {
                                     final ServerLevel level = server.overworld();
+                                    // film-setting: the trades shown are the ones these settings make
                                     SmartTradesConfigManager.config()
                                             .setMaxEnchantedBookTrades(true);
                                     SmartTradesConfigManager.config()

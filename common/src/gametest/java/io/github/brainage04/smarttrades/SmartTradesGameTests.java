@@ -1128,6 +1128,9 @@ public final class SmartTradesGameTests {
             helper.assertTrue(
                     SmartTradesConfigManager.config().maxEnchantedBookTrades() == before,
                     "A refused command must not change a setting");
+        } finally {
+            SmartTradesConfigManager.config().setMaxEnchantedBookTrades(before);
+            SmartTradesConfigManager.save();
         }
         helper.succeed();
     }

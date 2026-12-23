@@ -23,8 +23,8 @@ nomad-heavy --mem 12G --checkout "$PWD" --sibling "$lib" --cleanup -- bash -ec '
 ' > "$proof/filter.log" 2>&1
 ```
 ## Drive
-Wait for `Started game test server`. The Fabric batch runs the player commands in `SmartTradesGameTests.java:459-516` through the server dispatcher at lines 1051-1063. Follow the map in order on the same server.
+Wait for `Started game test server`. The Fabric batch runs the player commands in `SmartTradesGameTests.filterCommandsValidateAndIsolatePlayers` through the server dispatcher. Follow the map in order on the same server.
 ## Evidence
-Require exit zero, `required tests passed`, `BUILD SUCCESSFUL` and a self-closing `<testcase .../>` for `smarttrades-gametest:smart_trades_game_test_filter_commands_validate_and_isolate_players`. Keep the full XML in the log beside the command sequence and result checks in the map.
+Require exit zero, `required tests passed`, `BUILD SUCCESSFUL` and a self-closing `<testcase .../>` for `smarttrades-gametest:fabric_server_game_tests_filter_commands_validate_and_isolate_players`. Keep the full XML in the log beside the command sequence and result checks in the map.
 ## Cleanup
 Wait for `Game test server shutting down`. Nomad cleans the mirror. Discard only the disposable checkout. Reopen `"$proof/filter.log"` and check the XML again.
