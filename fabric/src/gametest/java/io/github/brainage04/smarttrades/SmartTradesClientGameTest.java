@@ -25,6 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.commands.FunctionCommand;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -76,7 +77,13 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
         checkConfig(block.withEntity(owner), false, "command block executing as owner");
         checkConfig(server.getFunctions().getGameLoopSender().withEntity(owner), false, "function");
         checkConfig(
-                guest.createCommandSourceStack().withPermission(LevelBasedPermissionSet.ADMIN),
+                FunctionCommand.modifySenderForExecution(owner.createCommandSourceStack()),
+                false,
+                "function called by owner");
+        checkConfig(
+                guest.createCommandSourceStack()
+                        .withPermission(LevelBasedPermissionSet.ADMIN)
+                        .withSuppressedOutput(),
                 true,
                 "operator");
     }
@@ -87,7 +94,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
             source.getServer()
                     .getCommands()
                     .getDispatcher()
-                    .execute("smarttrades config status", source.withSuppressedOutput());
+                    .execute("smarttrades config status", source);
             if (!allowed) {
                 throw new AssertionError(role + " could use config");
             }

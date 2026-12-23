@@ -35,7 +35,7 @@ public final class SmartTradesCommands {
                     .line(
                             "/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
                     .line("/smarttrades filter <list|clear> – show or clear your protected trades")
-                    .line("/smarttrades config – operator-only settings");
+                    .line("/smarttrades config – settings for world owners and operators");
 
     private SmartTradesCommands() {}
 

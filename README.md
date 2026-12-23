@@ -28,12 +28,12 @@ SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that imp
 - `/smarttrades reroll` - rerolls the villager in your open trading session
 - `/smarttrades filter <add|remove|toggle> <item> [enchantment]` - protects trade outputs, or removes or flips that filter
 - `/smarttrades filter <list|clear>` - lists or clears your protected trades
-- `/smarttrades config [status]` - shows every setting (operators only)
-- `/smarttrades config <setting> [status]` - shows one setting (operators only)
-- `/smarttrades config <setting> <enable|disable|toggle>` - changes a setting and saves it (operators only)
-- `/smarttrades config reload` - reloads both config files (operators only)
+- `/smarttrades config [status]` - shows every setting
+- `/smarttrades config <setting> [status]` - shows one setting
+- `/smarttrades config <setting> <enable|disable|toggle>` - changes a setting and saves it
+- `/smarttrades config reload` - reloads both config files
 
-The config commands need permission level 3, so command blocks cannot use them.
+In single-player, you can use the `config` commands in your own world with cheats off. On servers, you need permission level 3.
 
 Listed in [BrainageLib's](https://github.com/brainage04/BrainageLib#commands) `/brainagelib` help and first-join notice.
 

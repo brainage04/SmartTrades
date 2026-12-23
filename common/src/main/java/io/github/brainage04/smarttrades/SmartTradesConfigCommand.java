@@ -8,6 +8,7 @@ import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
 
 final class SmartTradesConfigCommand {
     private static final String STATUS = "status";
@@ -17,7 +18,7 @@ final class SmartTradesConfigCommand {
     static LiteralArgumentBuilder<CommandSourceStack> node() {
         final LiteralArgumentBuilder<CommandSourceStack> config =
                 literal("config")
-                        .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                        .requires(SmartTradesConfigCommand::canConfigure)
                         .executes(context -> showAll(context.getSource()))
                         .then(literal(STATUS).executes(context -> showAll(context.getSource())))
                         .then(literal("reload").executes(context -> reload(context.getSource())));
@@ -48,6 +49,18 @@ final class SmartTradesConfigCommand {
                                                         !setting.get(
                                                                 SmartTradesConfigManager
                                                                         .config()))));
+    }
+
+    private static boolean canConfigure(final CommandSourceStack source) {
+        if (Commands.LEVEL_ADMINS.check(source.permissions())) {
+            return true;
+        }
+        final ServerPlayer player = source.getPlayer();
+        // /execute as changes the entity, not the sender (CommandSourceStack.java:149-176).
+        return player != null
+                && !source.isSilent()
+                && source.getServer().isSingleplayerOwner(player.nameAndId())
+                && source.withSource(player.commandSource()) == source;
     }
 
     private static int showAll(final CommandSourceStack source) {
