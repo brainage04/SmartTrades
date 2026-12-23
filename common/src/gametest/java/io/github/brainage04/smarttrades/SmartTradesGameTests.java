@@ -1051,8 +1051,7 @@ public final class SmartTradesGameTests {
         final CommandSourceStack operator =
                 helper.getLevel().getServer().createCommandSourceStack();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
-            final CommandSourceStack player =
-                    fixture.player().createCommandSourceStack().withSuppressedOutput();
+            final CommandSourceStack player = fixture.player().createCommandSourceStack();
             configCommand(helper, operator, "config max_enchanted_book_trades enable");
             configCommand(helper, operator, "config max_enchanted_item_trades enable");
 
