@@ -171,7 +171,6 @@ public final class TradeRerollService {
         return true;
     }
 
-    /** Tells a player once, on their first trade or reroll, what is protected from the start. */
     public static void introduce(final ServerPlayer player) {
         final PlayerTradeFilters filters = PlayerTradeFilters.shared();
         final List<Identifier> defaults = filters.defaults(player);
@@ -182,7 +181,7 @@ public final class TradeRerollService {
                 player,
                 Component.translatableWithFallback(
                         "smarttrades.intro",
-                        "Here are the enchantments that stop accidental rerolls when a villager offers them:"));
+                        "Here are the enchantments that stop accidental rerolls when a villager offers them on a book at the highest level:"));
         player.sendSystemMessage(
                 Component.empty()
                         .append(TradeFilter.enchantmentNames(player.registryAccess(), defaults))

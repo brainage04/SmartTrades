@@ -540,10 +540,22 @@ public final class SmartTradesGameTests {
                             helper, helper.getLevel(), VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
             villager.setOffers(paperOffer());
             trader.clearMessages();
+            final SmartTradesConfig config = SmartTradesConfigManager.config();
+            final List<String> configured = config.defaultProtectedEnchantments();
+            config.setDefaultProtectedEnchantments(List.of());
+            try {
+                villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
+            } finally {
+                config.setDefaultProtectedEnchantments(configured);
+            }
+            helper.assertTrue(
+                    !toldWith(trader, "smarttrades.intro"),
+                    "Without defaults there is nothing to introduce yet");
+            villager.setTradingPlayer(null);
             villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
             helper.assertTrue(
                     toldWith(trader, "smarttrades.intro"),
-                    "Opening trades for the first time must introduce the defaults");
+                    "The first trade with defaults must introduce them");
             helper.assertTrue(
                     trader.messages().stream()
                             .anyMatch(message -> message.getString().startsWith("Mending, ")),

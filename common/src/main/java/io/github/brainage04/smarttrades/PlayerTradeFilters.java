@@ -165,7 +165,6 @@ public final class PlayerTradeFilters {
                 .toList();
     }
 
-    /** True once for every player, the first time it is asked. */
     synchronized boolean introduce(final UUID player) {
         final PlayerFilters filters = this.store.getOrCreate(player);
         if (filters.introduced) {
