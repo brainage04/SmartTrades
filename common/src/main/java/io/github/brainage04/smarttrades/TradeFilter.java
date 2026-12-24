@@ -72,6 +72,13 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
                 .orElseGet(() -> Component.literal(id.toString()));
     }
 
+    /** {@code Mending (minecraft:mending)}, for an ID that the player types or edits. */
+    static Component nameAndId(final HolderLookup.Provider registries, final String id) {
+        return Component.empty()
+                .append(enchantmentName(registries, Identifier.parse(id)))
+                .append(" (" + id + ")");
+    }
+
     static Component enchantmentNames(
             final HolderLookup.Provider registries, final List<Identifier> ids) {
         return ComponentUtils.formatList(ids, id -> enchantmentName(registries, id));

@@ -6,9 +6,13 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerPlayer;
 
 final class SmartTradesConfigCommand {
@@ -75,18 +79,25 @@ final class SmartTradesConfigCommand {
     }
 
     private static int showAll(final CommandSourceStack source) {
+        return SmartTrades.answer(source, settings(source));
+    }
+
+    private static List<Component> settings(final CommandSourceStack source) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final List<Component> lines = new ArrayList<>();
         for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
-            SmartTrades.FEEDBACK.neutral(
-                    source, setting.displayName().append(": " + state(setting.get(config))));
+            lines.add(setting.displayName().append(": " + state(setting.get(config))));
         }
-        SmartTrades.FEEDBACK.neutral(
-                source,
+        lines.add(
                 Component.translatableWithFallback(
                                 "config.smarttrades.default_protected_enchantments",
                                 "Default Protected Enchantments")
-                        .append(": " + String.join(", ", config.defaultProtectedEnchantments())));
-        return EnumSmartTradesSetting.values().length + 1;
+                        .append(": ")
+                        .append(
+                                ComponentUtils.formatList(
+                                        config.defaultProtectedEnchantments(),
+                                        id -> TradeFilter.nameAndId(source.registryAccess(), id))));
+        return lines;
     }
 
     private static int showOne(
@@ -119,36 +130,41 @@ final class SmartTradesConfigCommand {
     }
 
     private static int reload(final CommandSourceStack source) {
-        boolean failed = false;
-        if (SmartTradesConfigManager.reload()) {
-            SmartTrades.FEEDBACK.success(
-                    source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
-        } else {
-            failed = true;
-            SmartTrades.FEEDBACK.failure(
-                    source,
-                    "Could not reload %s. The current settings were kept.",
-                    SmartTradesConfigManager.FILE_NAME);
+        final List<Component> lines = new ArrayList<>();
+        final boolean settingsLoaded = SmartTradesConfigManager.reload();
+        lines.add(
+                settingsLoaded
+                        ? reloaded(SmartTradesConfigManager.FILE_NAME)
+                        : failed(
+                                "Could not reload %s. The current settings were kept.",
+                                SmartTradesConfigManager.FILE_NAME));
+        final PlayerTradeFilters.EnumReload filters = PlayerTradeFilters.shared().reload();
+        lines.add(
+                switch (filters) {
+                    case RELOADED -> reloaded(PlayerTradeFilters.FILE_NAME);
+                    case RECREATED ->
+                            Component.literal(
+                                            PlayerTradeFilters.FILE_NAME
+                                                    + " was missing and has been recreated without filters.")
+                                    .withStyle(ChatFormatting.GREEN);
+                    case FAILED ->
+                            failed(
+                                    "Could not reload %s. The current filters were kept and will not be saved until a reload succeeds.",
+                                    PlayerTradeFilters.FILE_NAME);
+                });
+        if (!settingsLoaded || filters == PlayerTradeFilters.EnumReload.FAILED) {
+            return SmartTrades.FEEDBACK.failure(source, SmartTrades.lines(lines));
         }
-        switch (PlayerTradeFilters.shared().reload()) {
-            case RELOADED ->
-                    SmartTrades.FEEDBACK.success(
-                            source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
-            case RECREATED ->
-                    SmartTrades.FEEDBACK.success(
-                            source,
-                            "%s was missing and has been recreated without filters.",
-                            false,
-                            PlayerTradeFilters.FILE_NAME);
-            case FAILED -> {
-                failed = true;
-                SmartTrades.FEEDBACK.failure(
-                        source,
-                        "Could not reload %s. The current filters were kept and will not be saved until a reload succeeds.",
-                        PlayerTradeFilters.FILE_NAME);
-            }
-        }
-        return failed ? 0 : showAll(source);
+        lines.addAll(settings(source));
+        return SmartTrades.answer(source, lines);
+    }
+
+    private static Component reloaded(final String fileName) {
+        return Component.literal("Reloaded " + fileName + ".").withStyle(ChatFormatting.GREEN);
+    }
+
+    private static Component failed(final String message, final String fileName) {
+        return Component.literal(message.formatted(fileName)).withStyle(ChatFormatting.RED);
     }
 
     private static String state(final boolean enabled) {

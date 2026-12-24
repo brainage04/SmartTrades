@@ -1247,8 +1247,22 @@ public final class SmartTradesGameTests {
                     fixture.received("[SmartTrades] Max Enchanted Item Trades: enabled"),
                     "The reply must show the setting's name, not its key: "
                             + fixture.messageTexts());
-            configCommand(helper, operator, "config status");
-            configCommand(helper, operator, "config");
+            for (final String command :
+                    List.of("config status", "config", "config reload", "filter list")) {
+                fixture.clearMessages();
+                configCommand(
+                        helper, player.withPermission(PermissionSet.ALL_PERMISSIONS), command);
+                helper.assertTrue(
+                        fixture.messageTexts().size() == 1
+                                && fixture.messageTexts().getFirst().startsWith("[SmartTrades] "),
+                        "One answer must name the mod once: " + fixture.messageTexts());
+                helper.assertTrue(
+                        command.equals("filter list")
+                                || fixture.messageTexts()
+                                        .getFirst()
+                                        .contains("Mending (minecraft:mending)"),
+                        "An ID must follow its name: " + fixture.messageTexts());
+            }
 
             final var suggestions =
                     dispatcher
