@@ -8,7 +8,7 @@ description: Verify SmartTrades filter commands, player isolation and removal on
 ## Doctor
 Use a fresh checkout. Read `skill://verify-smarttrades/features/README.md`. Require both the wrapper check and a ready node that fits the 12G GameTest gate. Repeat after any failure.
 ```bash
-lib=/srv/agent-ssd1/verify-siblings/brainagelib-3.1.0/BrainageLib
+lib=/srv/agent-ssd1/verify-siblings/brainagelib-3.2.0/BrainageLib
 test -x "$lib/gradlew" && test -x ./gradlew && test ! -e filter.xml && nomad-heavy --status
 ```
 ## Launch
