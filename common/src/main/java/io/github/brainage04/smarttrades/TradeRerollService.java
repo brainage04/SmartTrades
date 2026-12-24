@@ -42,7 +42,7 @@ public final class TradeRerollService {
             // and must leave the interaction to the attempt packet it sends.
             return InteractionResult.PASS;
         }
-        if (coolingDown(serverPlayer)) {
+        if (isCoolingDown(serverPlayer)) {
             // A held use key sends one interaction every 4 ticks (Minecraft.java:1693,1965), so
             // without this the sneak-click would reroll once and then open the screen 4 ticks
             // later. The cooldown consumes the gesture, as it did before trading opened here.
@@ -96,14 +96,14 @@ public final class TradeRerollService {
                             "Open a villager trading screen before using this reroll command."));
             return 0;
         }
-        if (coolingDown(player) || !reroll(player, villager.get(), true)) {
+        if (isCoolingDown(player) || !reroll(player, villager.get(), true)) {
             return 0;
         }
         finishReroll(player);
         return 1;
     }
 
-    private static boolean coolingDown(final ServerPlayer player) {
+    static boolean isCoolingDown(final ServerPlayer player) {
         final Integer cooldownEnd = COOLDOWN_END_TICKS.get(player);
         return cooldownEnd != null && player.level().getServer().getTickCount() < cooldownEnd;
     }

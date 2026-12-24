@@ -256,8 +256,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                         .server()
                         .computeOnServer(
                                 _ -> {
-                                    final ItemStack wanted =
-                                            firstEnchantedTrade(villager, book);
+                                    final ItemStack wanted = firstEnchantedTrade(villager, book);
                                     final MerchantOffers offers = villager.getOffers();
                                     for (int index = 0; index < offers.size(); index++) {
                                         if (ItemStack.matches(

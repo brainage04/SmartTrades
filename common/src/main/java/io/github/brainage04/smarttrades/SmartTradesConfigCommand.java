@@ -3,17 +3,15 @@ package io.github.brainage04.smarttrades;
 import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import io.github.brainage04.brainagelib.command.ConfigCommand;
+import io.github.brainage04.brainagelib.feedback.AnswerRows;
+import io.github.brainage04.brainagelib.feedback.ModFeedback;
 import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
-import net.minecraft.server.level.ServerPlayer;
 
 final class SmartTradesConfigCommand {
     private static final String STATUS = "status";
@@ -23,7 +21,7 @@ final class SmartTradesConfigCommand {
     static LiteralArgumentBuilder<CommandSourceStack> node() {
         final LiteralArgumentBuilder<CommandSourceStack> config =
                 literal("config")
-                        .requires(SmartTradesConfigCommand::canConfigure)
+                        .requires(ConfigCommand::mayChangeSettings)
                         .executes(context -> showAll(context.getSource()))
                         .then(literal(STATUS).executes(context -> showAll(context.getSource())))
                         .then(literal("reload").executes(context -> reload(context.getSource())));
@@ -56,58 +54,38 @@ final class SmartTradesConfigCommand {
                                                                         .config()))));
     }
 
-    /**
-     * Operators and the owner of a single-player world. Not command blocks, signs and functions,
-     * since one file applies to every world.
-     */
-    private static boolean canConfigure(final CommandSourceStack source) {
-        // Functions run silent (FunctionCommand.java:107).
-        if (source.isSilent()) {
-            return false;
-        }
-        final ServerPlayer player = source.getPlayer();
-        // A sign or /execute as names a player who did not send the command.
-        if (player != null && source.withSource(player.commandSource()) == source) {
-            return Commands.LEVEL_GAMEMASTERS.check(source.permissions())
-                    || source.getServer().isSingleplayerOwner(player.nameAndId());
-        }
-        // The console and RCON. A command block has level 2.
-        // A function is compiled without a server, at function-permission-level of
-        // server.properties
-        // (Commands.createCompilationContext).
-        return source.getServer() != null && Commands.LEVEL_OWNERS.check(source.permissions());
-    }
-
     private static int showAll(final CommandSourceStack source) {
-        final List<Component> settings = settings(source);
-        SmartTrades.answer(source, settings);
-        return settings.size();
+        return showAll(source, SmartTrades.FEEDBACK);
     }
 
-    private static List<Component> settings(final CommandSourceStack source) {
+    private static int showAll(final CommandSourceStack source, final ModFeedback feedback) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
-        final List<Component> lines = new ArrayList<>();
-        for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
-            lines.add(setting.displayName().append(": " + state(setting.get(config))));
+        final EnumSmartTradesSetting[] settings = EnumSmartTradesSetting.values();
+        final AnswerRows rows = AnswerRows.create();
+        for (final EnumSmartTradesSetting setting : settings) {
+            rows.row(cell(setting));
         }
-        lines.add(
-                Component.translatableWithFallback(
+        rows.row(
+                AnswerRows.Cell.of(
+                        Component.translatableWithFallback(
                                 "config.smarttrades.default_protected_enchantments",
-                                "Default Protected Enchantments")
-                        .append(": ")
-                        .append(
-                                ComponentUtils.formatList(
-                                        config.defaultProtectedEnchantments(),
-                                        id -> TradeFilter.nameAndId(source.registryAccess(), id))));
-        return lines;
+                                "Default Protected Enchantments"),
+                        ComponentUtils.formatList(
+                                config.defaultProtectedEnchantments(),
+                                id -> TradeFilter.nameAndId(source.registryAccess(), id))));
+        feedback.rows(source, rows);
+        return settings.length + 1;
+    }
+
+    private static AnswerRows.Cell cell(final EnumSmartTradesSetting setting) {
+        return AnswerRows.Cell.onOff(
+                        setting.displayName(), setting.get(SmartTradesConfigManager.config()))
+                .command("/smarttrades config " + setting.key() + " ");
     }
 
     private static int showOne(
             final CommandSourceStack source, final EnumSmartTradesSetting setting) {
-        return SmartTrades.FEEDBACK.neutral(
-                source,
-                setting.displayName()
-                        .append(": " + state(setting.get(SmartTradesConfigManager.config()))));
+        return SmartTrades.FEEDBACK.rows(source, AnswerRows.create().row(cell(setting)));
     }
 
     private static int change(
@@ -119,59 +97,47 @@ final class SmartTradesConfigCommand {
             return SmartTrades.FEEDBACK.failure(
                     source,
                     setting.displayName()
+                            .append(" is ")
+                            .append(AnswerRows.onOff(enabled))
                             .append(
-                                    " is %s for this session, but %s could not be saved."
-                                            .formatted(
-                                                    state(enabled),
-                                                    SmartTradesConfigManager.FILE_NAME)));
+                                    " for this session, but %s could not be saved."
+                                            .formatted(SmartTradesConfigManager.FILE_NAME)));
         }
         return SmartTrades.FEEDBACK.success(
-                source,
-                setting.displayName().append(" is now %s.".formatted(state(enabled))),
-                true);
+                source, AnswerRows.nowOnOff(setting.displayName(), enabled), true);
     }
 
     private static int reload(final CommandSourceStack source) {
-        final List<Component> lines = new ArrayList<>();
         final boolean settingsLoaded = SmartTradesConfigManager.reload();
-        lines.add(
-                settingsLoaded
-                        ? reloaded(SmartTradesConfigManager.FILE_NAME)
-                        : failed(
-                                "Could not reload %s. The current settings were kept.",
-                                SmartTradesConfigManager.FILE_NAME));
-        final PlayerTradeFilters.EnumReload filters = PlayerTradeFilters.shared().reload();
-        lines.add(
-                switch (filters) {
-                    case RELOADED -> reloaded(PlayerTradeFilters.FILE_NAME);
-                    case RECREATED ->
-                            Component.literal(
-                                            PlayerTradeFilters.FILE_NAME
-                                                    + " was missing and has been recreated without filters.")
-                                    .withStyle(ChatFormatting.GREEN);
-                    case FAILED ->
-                            failed(
-                                    "Could not reload %s. The current filters were kept and will not be saved until a reload succeeds.",
-                                    PlayerTradeFilters.FILE_NAME);
-                });
-        if (!settingsLoaded || filters == PlayerTradeFilters.EnumReload.FAILED) {
-            return SmartTrades.FEEDBACK.failure(source, SmartTrades.lines(lines));
+        if (settingsLoaded) {
+            SmartTrades.FEEDBACK.success(
+                    source, "Reloaded %s.", false, SmartTradesConfigManager.FILE_NAME);
+        } else {
+            SmartTrades.FEEDBACK.failure(
+                    source,
+                    "Could not reload %s. The current settings were kept.",
+                    SmartTradesConfigManager.FILE_NAME);
         }
-        final List<Component> settings = settings(source);
-        lines.addAll(settings);
-        SmartTrades.answer(source, lines);
-        return settings.size();
-    }
-
-    private static Component reloaded(final String fileName) {
-        return Component.literal("Reloaded " + fileName + ".").withStyle(ChatFormatting.GREEN);
-    }
-
-    private static Component failed(final String message, final String fileName) {
-        return Component.literal(message.formatted(fileName)).withStyle(ChatFormatting.RED);
-    }
-
-    private static String state(final boolean enabled) {
-        return enabled ? "enabled" : "disabled";
+        final ModFeedback nextLine = SmartTrades.FEEDBACK.withoutPrefix();
+        final PlayerTradeFilters.EnumReload filters = PlayerTradeFilters.shared().reload();
+        switch (filters) {
+            case RELOADED ->
+                    nextLine.success(source, "Reloaded %s.", false, PlayerTradeFilters.FILE_NAME);
+            case RECREATED ->
+                    nextLine.success(
+                            source,
+                            "%s was missing and has been recreated without filters.",
+                            false,
+                            PlayerTradeFilters.FILE_NAME);
+            case FAILED ->
+                    nextLine.failure(
+                            source,
+                            "Could not reload %s. The current filters were kept and will not be saved until a reload succeeds.",
+                            PlayerTradeFilters.FILE_NAME);
+        }
+        if (!settingsLoaded || filters == PlayerTradeFilters.EnumReload.FAILED) {
+            return 0;
+        }
+        return showAll(source, nextLine);
     }
 }

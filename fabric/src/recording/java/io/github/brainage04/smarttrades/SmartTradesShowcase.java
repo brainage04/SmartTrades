@@ -7,6 +7,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.util.List;
 import java.util.Properties;
@@ -16,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -69,6 +71,9 @@ public final class SmartTradesShowcase {
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
+    private static final int IDLE_TICKS = 5;
+    private static final double HORIZON = 100.0D;
+    private static final String MAXED_BOOK = "Sharpness V";
     private static final int TIMEOUT_TICKS = 100;
     private static final int VIEW_DISTANCE = 12;
     private static final int MAX_SEED = 200_000;
@@ -164,7 +169,7 @@ public final class SmartTradesShowcase {
                 server,
                 "smarttrades.books_on",
                 "Enchanted books at their maximum level",
-                "The same roll is now a Sharpness V book",
+                "The same roll is now a " + MAXED_BOOK + " book",
                 VillagerProfession.LIBRARIAN,
                 1,
                 sharpness,
@@ -220,7 +225,7 @@ public final class SmartTradesShowcase {
         startStage(context, id, title, subtitle);
         if (enabled) {
             typeCommand(context, "smarttrades config " + setting + " enable");
-            ClientGameTestCommands.awaitChat(context, " is now enabled.");
+            ClientGameTestCommands.awaitChat(context, " is now On.");
         }
         roll(server, seed);
         openTrades(context);
@@ -258,6 +263,10 @@ public final class SmartTradesShowcase {
                 id,
                 "Your first trade",
                 "Chat lists the enchanted books that a reroll keeps from the start");
+        ClientGameTestStages.allowHiddenChange(
+                context,
+                "config " + PlayerTradeFilters.FILE_NAME,
+                "the mod notes that this player has seen the list");
         openTrades(context);
         ClientGameTestStages.hold(context, SCREEN_TICKS);
         closeTrades(context);
@@ -309,8 +318,7 @@ public final class SmartTradesShowcase {
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
         final String id = "smarttrades.filter";
-        startStage(
-                context, id, "With a filter for Thorns", "The reroll stops and the trades open");
+        startStage(context, id, "With a filter for Thorns", "The reroll stops and the trades open");
         typeCommand(context, "smarttrades filter add minecraft:enchanted_book minecraft:thorns");
         ClientGameTestCommands.awaitChat(context, "Protected ");
         blockedReroll(context, id);
@@ -414,9 +422,14 @@ public final class SmartTradesShowcase {
                                 && client.player.position().distanceTo(STAND) < 0.01D
                                 && client.player.getMainHandItem().is(Items.EMERALD),
                 LOAD_TIMEOUT_TICKS);
+        // A chunk is first drawn when the camera turns to it, so it looks past the film's view.
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            ClientGameTestPlayerActions.lookAt(context, STAND.relative(side, HORIZON));
+            ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        }
         ClientGameTestPlayerActions.lookAt(context, VILLAGER.add(0.0D, VILLAGER_CHEST, 0.0D));
         ClientGameTestCommands.clearChat(context);
-        ClientGameTestWaits.waitForWholeView(context, 2, LOAD_TIMEOUT_TICKS);
+        ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
         ClientGameTestPlayerActions.requireLookingAtEntity(context, id);
     }
 
@@ -589,7 +602,12 @@ public final class SmartTradesShowcase {
             final String title,
             final String subtitle) {
         ClientGameTestStages.markStage(id);
-        ClientGameTestRecorder.showStep(context, id, title, subtitle);
+        if (subtitle.contains(MAXED_BOOK)) {
+            FilmMeasurements.showNamedStep(
+                    context, id, title, subtitle, "", MAXED_BOOK, "The book's name");
+        } else {
+            ClientGameTestRecorder.showStep(context, id, title, subtitle);
+        }
     }
 
     private static void endStage(final ClientGameTestContext context, final String id) {
