@@ -223,7 +223,7 @@ public final class SmartTradesShowcase {
         startStage(context, id, title, subtitle);
         if (enabled) {
             typeCommand(context, "smarttrades config " + setting + " enable");
-            ClientGameTestCommands.awaitChat(context, " is now enabled.");
+            ClientGameTestCommands.awaitChat(context, " is now On.");
         }
         roll(server, seed);
         openTrades(context);
