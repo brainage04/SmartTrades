@@ -79,7 +79,9 @@ final class SmartTradesConfigCommand {
     }
 
     private static int showAll(final CommandSourceStack source) {
-        return SmartTrades.answer(source, settings(source));
+        final List<Component> settings = settings(source);
+        SmartTrades.answer(source, settings);
+        return settings.size();
     }
 
     private static List<Component> settings(final CommandSourceStack source) {
@@ -155,8 +157,10 @@ final class SmartTradesConfigCommand {
         if (!settingsLoaded || filters == PlayerTradeFilters.EnumReload.FAILED) {
             return SmartTrades.FEEDBACK.failure(source, SmartTrades.lines(lines));
         }
-        lines.addAll(settings(source));
-        return SmartTrades.answer(source, lines);
+        final List<Component> settings = settings(source);
+        lines.addAll(settings);
+        SmartTrades.answer(source, lines);
+        return settings.size();
     }
 
     private static Component reloaded(final String fileName) {

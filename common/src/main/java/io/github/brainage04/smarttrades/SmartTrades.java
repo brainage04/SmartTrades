@@ -49,8 +49,8 @@ public final class SmartTrades {
         return ComponentUtils.formatList(lines, Component.literal("\n"));
     }
 
-    static int answer(final CommandSourceStack source, final List<Component> lines) {
-        return FEEDBACK.neutral(source, lines(lines));
+    static void answer(final CommandSourceStack source, final List<Component> lines) {
+        FEEDBACK.neutral(source, lines(lines));
     }
 
     static void maximizeTradeOffer(
