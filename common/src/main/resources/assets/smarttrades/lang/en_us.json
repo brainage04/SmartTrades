@@ -12,7 +12,7 @@
 	"smarttrades.reroll.no_profession": "This villager needs a trading profession before its trades can be rerolled.",
 	"smarttrades.reroll.experienced": "Only novice villagers with no trade experience can be rerolled.",
 	"smarttrades.reroll.used": "This villager is locked because one of its trades has already been used.",
-	"smarttrades.reroll.anyway": "To reroll it anyway, %s first.",
+	"smarttrades.reroll.anyway": "To reroll anyway, %s.",
 	"smarttrades.reroll.unprotect": "[remove this protection]",
 	"smarttrades.intro": "Here are the enchantments that stop accidental rerolls when a villager offers them on a book at the highest level:",
 	"smarttrades.intro.change": "Change your own list with %s.",

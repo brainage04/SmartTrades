@@ -144,7 +144,7 @@ public final class TradeRerollService {
                 player.sendSystemMessage(
                         Component.translatableWithFallback(
                                         "smarttrades.reroll.anyway",
-                                        "To reroll it anyway, %s first.",
+                                        "To reroll anyway, %s.",
                                         clickable(
                                                 Component.translatableWithFallback(
                                                         "smarttrades.reroll.unprotect",
