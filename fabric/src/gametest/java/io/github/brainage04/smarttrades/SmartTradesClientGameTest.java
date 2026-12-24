@@ -7,7 +7,9 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestRecordingSession;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.UiChecks;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -213,6 +215,9 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                 () ->
                                         server.runOnServer(
                                                 SmartTradesClientGameTest::openMerchantScreen);
+                        if (!ClientGameTestRecordingSession.isEnabled()) {
+                            checkLayout(context, openOnServer);
+                        }
                         sendCommandTree(context, commandTree("reroll"));
                         reopenMerchantScreen(context, openOnServer);
                         assertMerchantControls(
@@ -311,6 +316,16 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                 client ->
                         client.gui.screen() instanceof MerchantScreen
                                 && client.gui.screen() != previous);
+    }
+
+    private static void checkLayout(
+            final ClientGameTestContext context, final Runnable openOnServer) {
+        UiChecks.forMod(SmartTrades.MOD_ID)
+                .vanillaScreen(
+                        "Trading",
+                        _ -> reopenMerchantScreen(context, openOnServer),
+                        widget -> CONTROL_LABELS.contains(widget.getMessage().getString()))
+                .run(context);
     }
 
     private static void assertMerchantControls(
