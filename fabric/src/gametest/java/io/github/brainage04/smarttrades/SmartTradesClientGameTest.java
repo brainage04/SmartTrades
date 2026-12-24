@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
+import io.github.brainage04.brainagelib.gametest.ChatFit;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import java.util.List;
@@ -124,6 +125,10 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
     public void runTest(final ClientGameTestContext context) {
         try (final TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getServer().runOnServer(SmartTradesClientGameTest::checkConfigAccess);
+            final List<String> help =
+                    world.getServer()
+                            .computeOnServer(server -> ChatFit.answer(server, "smarttrades help"));
+            context.runOnClient(_ -> ChatFit.check(help));
         }
         ClientGameTestServers.withDedicatedServer(
                 context,
