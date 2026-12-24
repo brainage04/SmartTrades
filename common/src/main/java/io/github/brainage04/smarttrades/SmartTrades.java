@@ -6,9 +6,13 @@ import io.github.brainage04.brainagelib.help.ServerModHelpRegistry;
 import io.github.brainage04.brainagelib.platform.IServerPlatform;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import java.util.List;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +42,15 @@ public final class SmartTrades {
 
     public static Identifier of(final String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    /** One message for the lines of one answer, so that the mod's name stands once. */
+    static Component lines(final List<Component> lines) {
+        return ComponentUtils.formatList(lines, Component.literal("\n"));
+    }
+
+    static void answer(final CommandSourceStack source, final List<Component> lines) {
+        FEEDBACK.neutral(source, lines(lines));
     }
 
     static void maximizeTradeOffer(

@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import io.github.brainage04.brainagelib.help.HelpPage;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -221,38 +222,33 @@ public final class SmartTradesCommands {
         final ServerPlayer player = source.getPlayerOrException();
         final List<TradeFilter> filters = PlayerTradeFilters.shared().get(player);
         final List<Identifier> defaults = PlayerTradeFilters.shared().defaults(player);
+        final List<Component> lines = new ArrayList<>();
         if (!defaults.isEmpty()) {
-            SmartTrades.FEEDBACK.neutral(
-                    source,
+            lines.add(
                     Component.translatableWithFallback(
                             "smarttrades.filter.defaults",
                             "Protected on books at their highest level: %s",
                             TradeFilter.enchantmentNames(source.registryAccess(), defaults)));
-            if (filters.isEmpty()) {
-                return defaults.size();
-            }
         }
-        if (filters.isEmpty()) {
-            SmartTrades.FEEDBACK.neutral(
-                    source,
+        if (!filters.isEmpty()) {
+            lines.add(
+                    Component.translatableWithFallback(
+                            "smarttrades.filter.list",
+                            "Protected villager trades (%s):",
+                            filters.size()));
+        } else if (defaults.isEmpty()) {
+            lines.add(
                     Component.translatableWithFallback(
                             "smarttrades.filter.empty", "You have no protected villager trades."));
-            return 0;
         }
-        SmartTrades.FEEDBACK.neutral(
-                source,
-                Component.translatableWithFallback(
-                        "smarttrades.filter.list",
-                        "Protected villager trades (%s):",
-                        filters.size()));
-        filters.forEach(
-                filter ->
-                        SmartTrades.FEEDBACK.neutral(
-                                source,
-                                Component.translatableWithFallback(
-                                        "smarttrades.filter.entry",
-                                        "- %s",
-                                        filter.description(source.registryAccess()))));
+        for (final TradeFilter filter : filters) {
+            lines.add(
+                    Component.translatableWithFallback(
+                            "smarttrades.filter.entry",
+                            "- %s",
+                            filter.description(source.registryAccess())));
+        }
+        SmartTrades.answer(source, lines);
         return filters.size() + defaults.size();
     }
 

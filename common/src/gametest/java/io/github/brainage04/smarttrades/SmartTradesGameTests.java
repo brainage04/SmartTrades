@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.GameTestPlayer;
+import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import io.github.brainage04.smarttrades.gametest.ServerGameTest;
@@ -1247,8 +1248,41 @@ public final class SmartTradesGameTests {
                     fixture.received("[SmartTrades] Max Enchanted Item Trades: enabled"),
                     "The reply must show the setting's name, not its key: "
                             + fixture.messageTexts());
-            configCommand(helper, operator, "config status");
-            configCommand(helper, operator, "config");
+            final CommandSourceStack typed = player.withPermission(PermissionSet.ALL_PERMISSIONS);
+            final int settings = EnumSmartTradesSetting.values().length + 1;
+            for (final String command : List.of("config", "config status", "config reload")) {
+                final String answer = answer(helper, fixture, typed, command, settings);
+                helper.assertTrue(
+                        answer.contains("Mending (minecraft:mending)"),
+                        "An ID must follow its name: " + answer);
+            }
+            answer(helper, fixture, typed, "help", 1);
+            command(fixture.player(), "filter add minecraft:paper");
+            final String list =
+                    answer(
+                            helper,
+                            fixture,
+                            typed,
+                            "filter list",
+                            PlayerTradeFilters.shared().defaults(fixture.player()).size() + 1);
+            helper.assertTrue(
+                    list.contains("Protected on books at their highest level: ")
+                            && list.contains("Protected villager trades (1):")
+                            && list.contains("- Paper"),
+                    "The list must hold the defaults and the player's own trades: " + list);
+            PlayerTradeFilters.shared().clear(fixture.player());
+
+            final SmartTradesConfig config = SmartTradesConfigManager.config();
+            final List<String> configured = config.defaultProtectedEnchantments();
+            config.setDefaultProtectedEnchantments(List.of("smarttrades:missing"));
+            try {
+                final String missing = answer(helper, fixture, typed, "config", settings);
+                helper.assertTrue(
+                        missing.endsWith(": smarttrades:missing"),
+                        "An enchantment without a name must show its ID once: " + missing);
+            } finally {
+                config.setDefaultProtectedEnchantments(configured);
+            }
 
             final var suggestions =
                     dispatcher
@@ -1375,6 +1409,33 @@ public final class SmartTradesGameTests {
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
+    }
+
+    /** Runs the command and returns its answer, which has to name the mod once. */
+    private static String answer(
+            final GameTestHelper helper,
+            final GameTestPlayer fixture,
+            final CommandSourceStack source,
+            final String command,
+            final int result) {
+        fixture.clearMessages();
+        try {
+            helper.assertValueEqual(
+                    helper.getLevel()
+                            .getServer()
+                            .getCommands()
+                            .getDispatcher()
+                            .execute("smarttrades " + command, source),
+                    result,
+                    "the result of /smarttrades " + command);
+        } catch (CommandSyntaxException exception) {
+            throw new AssertionError("Command failed: " + command, exception);
+        }
+        final String answer = String.join("\n", fixture.messageTexts());
+        helper.assertTrue(
+                answer.startsWith("[SmartTrades] ") && answer.split("\\[SmartTrades]").length == 2,
+                "/smarttrades " + command + " must name the mod once: " + answer);
+        return answer;
     }
 
     private static void configCommand(
