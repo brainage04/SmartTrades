@@ -316,8 +316,7 @@ public final class SmartTradesShowcase {
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
         final String id = "smarttrades.filter";
-        startStage(
-                context, id, "With a filter for Thorns", "The reroll stops and the trades open");
+        startStage(context, id, "With a filter for Thorns", "The reroll stops and the trades open");
         typeCommand(context, "smarttrades filter add minecraft:enchanted_book minecraft:thorns");
         ClientGameTestCommands.awaitChat(context, "Protected ");
         blockedReroll(context, id);
