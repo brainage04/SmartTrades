@@ -75,10 +75,13 @@ public final class SmartTradesCommands {
                                                                                         .getSource())))));
     }
 
-    /** The answers go to the player, not to the command's source, so they do not click. */
+    /** The answers go to the player instead of the command's source, so they do not click. */
     private static int reroll(final CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         final ServerPlayer player = source.getPlayerOrException();
+        if (TradeRerollService.isCoolingDown(player)) {
+            return 0;
+        }
         if (!source.isSilent()) {
             SmartTrades.FEEDBACK.notificationSound(player);
         }

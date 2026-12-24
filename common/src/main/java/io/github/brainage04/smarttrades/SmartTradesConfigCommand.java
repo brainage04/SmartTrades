@@ -58,7 +58,6 @@ final class SmartTradesConfigCommand {
         return showAll(source, SmartTrades.FEEDBACK);
     }
 
-    /** Returns how many settings the answer shows. */
     private static int showAll(final CommandSourceStack source, final ModFeedback feedback) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
         final EnumSmartTradesSetting[] settings = EnumSmartTradesSetting.values();

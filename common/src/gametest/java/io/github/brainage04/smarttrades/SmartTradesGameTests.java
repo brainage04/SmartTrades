@@ -1131,6 +1131,11 @@ public final class SmartTradesGameTests {
             helper.assertTrue(
                     TradeRerollService.rerollTradingVillager(player) == 0,
                     "The command during the cooldown must not reroll");
+            fixture.clearMessages();
+            configCommand(helper, player.createCommandSourceStack(), "reroll");
+            helper.assertTrue(
+                    fixture.clicks() == 0 && fixture.messages().isEmpty(),
+                    "The command during the cooldown must be silent");
             villager.setTradingPlayer(null);
             helper.assertTrue(
                     offersPaper(villager), "The command during the cooldown must keep the offers");
@@ -1455,7 +1460,6 @@ public final class SmartTradesGameTests {
         }
     }
 
-    /** Runs the command and returns its answer, which has to name the mod once. */
     private static String answer(
             final GameTestHelper helper,
             final GameTestPlayer fixture,
