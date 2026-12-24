@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -69,6 +70,8 @@ public final class SmartTradesShowcase {
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
+    private static final int IDLE_TICKS = 5;
+    private static final double HORIZON = 100.0D;
     private static final int TIMEOUT_TICKS = 100;
     private static final int VIEW_DISTANCE = 12;
     private static final int MAX_SEED = 200_000;
@@ -258,6 +261,10 @@ public final class SmartTradesShowcase {
                 id,
                 "Your first trade",
                 "Chat lists the enchanted books that a reroll keeps from the start");
+        ClientGameTestStages.allowHiddenChange(
+                context,
+                "config " + PlayerTradeFilters.FILE_NAME,
+                "the mod notes that this player has seen the list");
         openTrades(context);
         ClientGameTestStages.hold(context, SCREEN_TICKS);
         closeTrades(context);
@@ -414,9 +421,14 @@ public final class SmartTradesShowcase {
                                 && client.player.position().distanceTo(STAND) < 0.01D
                                 && client.player.getMainHandItem().is(Items.EMERALD),
                 LOAD_TIMEOUT_TICKS);
+        // A chunk is first drawn when the camera turns to it, so it looks past the film's view.
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            ClientGameTestPlayerActions.lookAt(context, STAND.relative(side, HORIZON));
+            ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        }
         ClientGameTestPlayerActions.lookAt(context, VILLAGER.add(0.0D, VILLAGER_CHEST, 0.0D));
         ClientGameTestCommands.clearChat(context);
-        ClientGameTestWaits.waitForWholeView(context, 2, LOAD_TIMEOUT_TICKS);
+        ClientGameTestWaits.waitForWholeView(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
         ClientGameTestPlayerActions.requireLookingAtEntity(context, id);
     }
 
