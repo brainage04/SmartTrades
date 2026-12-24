@@ -1344,9 +1344,7 @@ public final class SmartTradesGameTests {
         for (final String change : List.of("add", "remove", "toggle")) {
             commands.add("smarttrades filter " + change + " minecraft:paper");
             commands.add(
-                    "smarttrades filter "
-                            + change
-                            + " minecraft:enchanted_book minecraft:thorns");
+                    "smarttrades filter " + change + " minecraft:enchanted_book minecraft:thorns");
         }
         commands.add("smarttrades filter list");
         for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
