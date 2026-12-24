@@ -186,14 +186,14 @@ public final class TradeRerollService {
                 Component.empty()
                         .append(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
                         .withStyle(ChatFormatting.YELLOW));
-        final String command = "/smarttrades filter ";
+        final String command = "/smarttrades filter";
         player.sendSystemMessage(
                 Component.translatableWithFallback(
                                 "smarttrades.intro.change",
-                                "Change your own list with %s.",
+                                "Change your list with %s.",
                                 clickable(
-                                        Component.literal(command + "<add|remove>"),
-                                        new ClickEvent.SuggestCommand(command)))
+                                        Component.literal(command),
+                                        new ClickEvent.SuggestCommand(command + " ")))
                         .withStyle(ChatFormatting.YELLOW));
     }
 

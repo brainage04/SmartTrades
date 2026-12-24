@@ -21,6 +21,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -192,7 +193,19 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                             });
                     context.clickScreenButton("Reroll trades");
                     ClientGameTestCommands.awaitChat(context, REROLL_ANYWAY);
-                    assertEndsBeforeTheHotbar(context, REROLL_ANYWAY);
+                    assertEndsBeforeTheHotbar(
+                            context,
+                            ClientGameTestCommands.chatLines(context).stream()
+                                    .filter(line -> line.startsWith(REROLL_ANYWAY))
+                                    .findFirst()
+                                    .orElseThrow());
+                    assertEndsBeforeTheHotbar(
+                            context,
+                            context.computeOnClient(
+                                    _ ->
+                                            I18n.get(
+                                                    "smarttrades.intro.change",
+                                                    "/smarttrades filter")));
                     context.clickScreenButton("Toggle filter");
                     waitForServerCondition(
                             context,
@@ -267,19 +280,11 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
 
     /** The lowest chat line is as high as the armour bar, which hides the end of a longer line. */
     private static void assertEndsBeforeTheHotbar(
-            final ClientGameTestContext context, final String start) {
-        final List<String> chat = ClientGameTestCommands.chatLines(context);
-        context.runOnClient(
-                client ->
-                        chat.stream()
-                                .filter(line -> line.startsWith(start))
-                                .filter(line -> client.font.width(line) > LAST_CHAT_LINE_WIDTH)
-                                .findAny()
-                                .ifPresent(
-                                        line -> {
-                                            throw new AssertionError(
-                                                    "The armour bar hides the end of: " + line);
-                                        }));
+            final ClientGameTestContext context, final String line) {
+        final int width = context.computeOnClient(client -> client.font.width(line));
+        if (width > LAST_CHAT_LINE_WIDTH) {
+            throw new AssertionError("The armour bar hides the end of: " + line);
+        }
     }
 
     private static void waitForServerCondition(
