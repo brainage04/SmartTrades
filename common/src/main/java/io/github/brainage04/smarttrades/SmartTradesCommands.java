@@ -3,8 +3,8 @@ package io.github.brainage04.smarttrades;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import io.github.brainage04.brainagelib.feedback.AnswerRows;
 import io.github.brainage04.brainagelib.help.HelpPage;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -32,11 +32,13 @@ public final class SmartTradesCommands {
 
     private static final HelpPage HELP =
             HelpPage.create(SmartTrades.FEEDBACK, ROOT_LITERAL)
-                    .line("/smarttrades reroll – reroll the villager you are trading with")
-                    .line(
-                            "/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
-                    .line("/smarttrades filter <list|clear> – show or clear your protected trades")
-                    .line("/smarttrades config – settings for operators and world owners");
+                    .command("/smarttrades reroll", "reroll the open villager")
+                    .command(
+                            "/smarttrades filter <add|remove|toggle>",
+                            "protect a trade",
+                            "Then the item and, if you like, one enchantment")
+                    .command("/smarttrades filter <list|clear>", "your protected trades")
+                    .operatorCommand("/smarttrades config", "show and change the settings");
 
     private SmartTradesCommands() {}
 
@@ -53,10 +55,7 @@ public final class SmartTradesCommands {
                         .then(
                                 Commands.literal(REROLL_LITERAL)
                                         .executes(
-                                                context ->
-                                                        TradeRerollService.rerollTradingVillager(
-                                                                context.getSource()
-                                                                        .getPlayerOrException())))
+                                                context -> reroll(context.getSource())))
                         .then(
                                 Commands.literal(FILTER_LITERAL)
                                         .then(filterMutation("add", EnumMutation.ADD))
@@ -74,6 +73,16 @@ public final class SmartTradesCommands {
                                                                         clear(
                                                                                 context
                                                                                         .getSource())))));
+    }
+
+    /** The answers go to the player, not to the command's source, so they do not click. */
+    private static int reroll(final CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        final ServerPlayer player = source.getPlayerOrException();
+        if (!source.isSilent()) {
+            SmartTrades.FEEDBACK.notificationSound(player);
+        }
+        return TradeRerollService.rerollTradingVillager(player);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> filterMutation(
@@ -222,33 +231,30 @@ public final class SmartTradesCommands {
         final ServerPlayer player = source.getPlayerOrException();
         final List<TradeFilter> filters = PlayerTradeFilters.shared().get(player);
         final List<Identifier> defaults = PlayerTradeFilters.shared().defaults(player);
-        final List<Component> lines = new ArrayList<>();
+        final AnswerRows rows = AnswerRows.create();
         if (!defaults.isEmpty()) {
-            lines.add(
-                    Component.translatableWithFallback(
-                            "smarttrades.filter.defaults",
-                            "Protected on books at their highest level: %s",
+            rows.row(
+                    AnswerRows.Cell.of(
+                            Component.translatableWithFallback(
+                                    "smarttrades.filter.defaults",
+                                    "Protected on books at their highest level"),
                             TradeFilter.enchantmentNames(source.registryAccess(), defaults)));
         }
         if (!filters.isEmpty()) {
-            lines.add(
+            rows.heading(
                     Component.translatableWithFallback(
                             "smarttrades.filter.list",
                             "Protected villager trades (%s):",
                             filters.size()));
         } else if (defaults.isEmpty()) {
-            lines.add(
+            rows.text(
                     Component.translatableWithFallback(
                             "smarttrades.filter.empty", "You have no protected villager trades."));
         }
         for (final TradeFilter filter : filters) {
-            lines.add(
-                    Component.translatableWithFallback(
-                            "smarttrades.filter.entry",
-                            "- %s",
-                            filter.description(source.registryAccess())));
+            rows.entry(filter.description(source.registryAccess()));
         }
-        SmartTrades.answer(source, lines);
+        SmartTrades.FEEDBACK.rows(source, rows);
         return filters.size() + defaults.size();
     }
 

@@ -16,7 +16,7 @@
 	"smarttrades.reroll.unprotect": "[remove this protection]",
 	"smarttrades.intro": "Here are the enchantments that stop accidental rerolls when a villager offers them on a book at the highest level:",
 	"smarttrades.intro.change": "Change your own list with %s.",
-	"smarttrades.filter.defaults": "Protected on books at their highest level: %s",
+	"smarttrades.filter.defaults": "Protected on books at their highest level",
 	"smarttrades.filter.enchanted": "%s (%s)",
 	"smarttrades.filter.unknown_item": "Unknown item: %s",
 	"smarttrades.filter.unknown_enchantment": "Unknown enchantment: %s",
@@ -27,6 +27,5 @@
 	"smarttrades.filter.empty": "You have no protected villager trades.",
 	"smarttrades.filter.unsaved": "%s This lasts for this session only, because %s could not be saved.",
 	"smarttrades.filter.list": "Protected villager trades (%s):",
-	"smarttrades.filter.entry": "- %s",
 	"smarttrades.filter.cleared": "Cleared all protected villager trades."
 }

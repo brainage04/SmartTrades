@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import io.github.brainage04.smarttrades.SmartTrades;
 import io.github.brainage04.smarttrades.SmartTradesCommands;
 import io.github.brainage04.smarttrades.TradeFilter;
+import io.github.brainage04.smarttrades.client.CommandButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
@@ -75,13 +76,13 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
     @Unique
     private Button smarttrades$addButton(final String label, final int x, final Runnable action) {
         return this.addRenderableWidget(
-                Button.builder(Component.translatable(label), button -> action.run())
-                        .bounds(
-                                this.leftPos + x,
-                                this.topPos + this.imageHeight + SmartTrades.CONTROL_BUTTON_GAP,
-                                SmartTrades.CONTROL_BUTTON_WIDTH,
-                                SmartTrades.CONTROL_BUTTON_HEIGHT)
-                        .build());
+                new CommandButton(
+                        this.leftPos + x,
+                        this.topPos + this.imageHeight + SmartTrades.CONTROL_BUTTON_GAP,
+                        SmartTrades.CONTROL_BUTTON_WIDTH,
+                        SmartTrades.CONTROL_BUTTON_HEIGHT,
+                        Component.translatable(label),
+                        action));
     }
 
     @Unique

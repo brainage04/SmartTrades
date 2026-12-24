@@ -3,6 +3,7 @@ package io.github.brainage04.smarttrades;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.brainage04.brainagelib.gametest.CommandAnswers;
 import io.github.brainage04.brainagelib.gametest.GameTestPlayer;
 import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
@@ -14,7 +15,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -1245,7 +1248,7 @@ public final class SmartTradesGameTests {
                     player.withPermission(PermissionSet.ALL_PERMISSIONS),
                     "config max_enchanted_item_trades status");
             helper.assertTrue(
-                    fixture.received("[SmartTrades] Max Enchanted Item Trades: enabled"),
+                    fixture.received("[SmartTrades] Max Enchanted Item Trades: On"),
                     "The reply must show the setting's name, not its key: "
                             + fixture.messageTexts());
             final CommandSourceStack typed = player.withPermission(PermissionSet.ALL_PERMISSIONS);
@@ -1311,6 +1314,47 @@ public final class SmartTradesGameTests {
                         "A rejected config command must not change a setting");
             }
         } finally {
+            SmartTradesConfigManager.config().setMaxEnchantedBookTrades(oldBooks);
+            SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
+            SmartTradesConfigManager.save();
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 40)
+    public static void everyCommandClicksOnceInTheSharedColours(final GameTestHelper helper) {
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final boolean oldBooks = config.maxEnchantedBookTrades();
+        final boolean oldItems = config.maxEnchantedItemTrades();
+        final List<String> commands =
+                new ArrayList<>(
+                        List.of(
+                                "smarttrades",
+                                "smarttrades help",
+                                "smarttrades reroll",
+                                "smarttrades filter list",
+                                "smarttrades filter clear",
+                                "smarttrades config",
+                                "smarttrades config status"));
+        for (final String change : List.of("add", "remove", "toggle")) {
+            commands.add("smarttrades filter " + change + " minecraft:paper");
+            commands.add(
+                    "smarttrades filter "
+                            + change
+                            + " minecraft:enchanted_book minecraft:thorns");
+        }
+        commands.add("smarttrades filter list");
+        for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
+            for (final String change : List.of("", " status", " enable", " disable", " toggle")) {
+                commands.add("smarttrades config " + setting.key() + change);
+            }
+        }
+        commands.add("smarttrades config reload");
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
+            CommandAnswers.check(fixture, Set.of("smarttrades"), commands);
+            PlayerTradeFilters.shared().clear(fixture.player());
+        } finally {
+            // The reload puts another object in place of the one above.
             SmartTradesConfigManager.config().setMaxEnchantedBookTrades(oldBooks);
             SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
             SmartTradesConfigManager.save();
