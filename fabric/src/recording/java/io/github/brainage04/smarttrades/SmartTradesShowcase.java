@@ -197,6 +197,7 @@ public final class SmartTradesShowcase {
                 sword,
                 ITEMS,
                 true);
+        plainClick(context, server, sharpness);
         sneakClick(context, server, thorns);
         filtered(context, server, thorns);
         protectedFromTheStart(context, server, mending);
@@ -273,6 +274,21 @@ public final class SmartTradesShowcase {
         ClientGameTestCommands.awaitChat(context, "Here are the enchantments");
         ClientGameTestCommands.awaitChat(context, "Mending");
         endStage(context, id);
+    }
+
+    private static void plainClick(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.click";
+        startStage(context, id, "Right-click", "The librarian opens its trades as usual");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        endStage(context, id);
+        closeTrades(context);
     }
 
     private static void sneakClick(
