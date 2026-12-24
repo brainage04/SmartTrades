@@ -65,8 +65,7 @@ public final class SmartTradesShowcase {
                     + SmartTrades.CONTROL_BUTTON_GAP
                     + SmartTrades.CONTROL_BUTTON_HEIGHT / 2;
 
-    private static final int BEFORE_TICKS = 6;
-    private static final int READ_TICKS = 30;
+    private static final int READ_TICKS = 25;
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
@@ -139,6 +138,16 @@ public final class SmartTradesShowcase {
                                         1,
                                         offers -> level(s, offers, Enchantments.MENDING) == 1));
 
+        final long thorns =
+                server.computeOnServer(
+                        s ->
+                                seed(
+                                        s,
+                                        VillagerProfession.LIBRARIAN,
+                                        1,
+                                        offers -> level(s, offers, Enchantments.THORNS) == 1));
+
+        firstTrade(context, server, thorns);
         showTrade(
                 context,
                 server,
@@ -183,10 +192,9 @@ public final class SmartTradesShowcase {
                 sword,
                 ITEMS,
                 true);
-        plainClick(context, server, sharpness);
-        sneakClick(context, server, sharpness);
-        unprotected(context, server, mending);
-        protectedTrade(context, server, mending);
+        sneakClick(context, server, thorns);
+        filtered(context, server, thorns);
+        protectedFromTheStart(context, server, mending);
         buttonsBlocked(context, server, mending);
         buttonsReroll(context, server);
     }
@@ -212,13 +220,12 @@ public final class SmartTradesShowcase {
         startStage(context, id, title, subtitle);
         if (enabled) {
             typeCommand(context, "smarttrades config " + setting + " enable");
-            ClientGameTestCommands.awaitChat(context, setting + " is now enabled.");
+            ClientGameTestCommands.awaitChat(context, " is now enabled.");
         }
         roll(server, seed);
         openTrades(context);
         final int offer = enchantedOffer(context);
         ClientGameTestMouse.glideTo(context, offerResult(context, offer));
-        ClientGameTestStages.hold(context, READ_TICKS);
         context.runOnClient(
                 client -> {
                     final ItemEnchantments shown =
@@ -237,20 +244,26 @@ public final class SmartTradesShowcase {
         closeTrades(context);
     }
 
-    private static void plainClick(
+    /** The list goes to a player once, so this is the film's first villager. */
+    private static void firstTrade(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
             final long seed) {
         maximumLevels(server);
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
-        final String id = "smarttrades.click";
-        startStage(context, id, "Right-click", "The librarian opens its trades as usual");
+        final String id = "smarttrades.first_trade";
+        startStage(
+                context,
+                id,
+                "Your first trade",
+                "Chat lists the enchanted books that a reroll keeps from the start");
         openTrades(context);
-        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
-        ClientGameTestStages.hold(context, READ_TICKS);
-        endStage(context, id);
+        ClientGameTestStages.hold(context, SCREEN_TICKS);
         closeTrades(context);
+        ClientGameTestCommands.awaitChat(context, "Here are the enchantments");
+        ClientGameTestCommands.awaitChat(context, "Mending");
+        endStage(context, id);
     }
 
     private static void sneakClick(
@@ -266,12 +279,15 @@ public final class SmartTradesShowcase {
                 context,
                 id,
                 "Sneak and right-click with an emerald",
-                "The librarian gets new trades, and you keep the emerald");
+                "The Thorns book gives way to new trades, and you keep the emerald");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        closeTrades(context);
         reroll(context);
         ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
         openTrades(context);
         ClientGameTestMouse.glideTo(context, offerResult(context, 0));
-        ClientGameTestStages.hold(context, READ_TICKS);
         server.runOnServer(
                 s -> {
                     check(
@@ -286,43 +302,40 @@ public final class SmartTradesShowcase {
         closeTrades(context);
     }
 
-    private static void unprotected(
+    private static void filtered(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
             final long seed) {
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
-        final String id = "smarttrades.unprotected";
+        final String id = "smarttrades.filter";
+        startStage(
+                context, id, "With a filter for Thorns", "The reroll stops and the trades open");
+        typeCommand(context, "smarttrades filter add minecraft:enchanted_book minecraft:thorns");
+        ClientGameTestCommands.awaitChat(context, "Protected ");
+        blockedReroll(context, id);
+    }
+
+    private static void protectedFromTheStart(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.default_filter";
         startStage(
                 context,
                 id,
-                "Without a filter",
-                "A reroll throws away this librarian's Mending book");
-        openTrades(context);
-        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
-        ClientGameTestStages.hold(context, READ_TICKS);
-        closeTrades(context);
-        reroll(context);
-        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
-        endStage(context, id);
+                "Mending is on the list",
+                "The reroll stops here without a filter of your own");
+        blockedReroll(context, id);
     }
 
-    private static void protectedTrade(
-            final ClientGameTestContext context,
-            final TestDedicatedServerContext server,
-            final long seed) {
-        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
-        roll(server, seed);
-        final String id = "smarttrades.protected";
-        startStage(
-                context, id, "With a filter for Mending", "The reroll stops and the trades open");
-        typeCommand(context, "smarttrades filter add minecraft:enchanted_book minecraft:mending");
-        ClientGameTestCommands.awaitChat(context, "Protected ");
+    private static void blockedReroll(final ClientGameTestContext context, final String id) {
         reroll(context);
         waitForTrades(context);
         ClientGameTestCommands.awaitChat(context, "[SmartTrades] Reroll blocked");
         ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
-        ClientGameTestStages.hold(context, READ_TICKS);
         endStage(context, id);
         closeTrades(context);
     }
@@ -343,7 +356,6 @@ public final class SmartTradesShowcase {
         openTrades(context);
         ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
         ClientGameTestCommands.awaitChat(context, "[SmartTrades] Reroll blocked");
-        ClientGameTestStages.hold(context, SCREEN_TICKS);
         endStage(context, id);
     }
 
@@ -363,7 +375,6 @@ public final class SmartTradesShowcase {
         ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
         ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
         ClientGameTestMouse.glideTo(context, offerResult(context, 0));
-        ClientGameTestStages.hold(context, READ_TICKS);
         endStage(context, id);
         closeTrades(context);
     }
@@ -579,7 +590,6 @@ public final class SmartTradesShowcase {
             final String subtitle) {
         ClientGameTestStages.markStage(id);
         ClientGameTestRecorder.showStep(context, id, title, subtitle);
-        ClientGameTestStages.hold(context, BEFORE_TICKS);
     }
 
     private static void endStage(final ClientGameTestContext context, final String id) {
