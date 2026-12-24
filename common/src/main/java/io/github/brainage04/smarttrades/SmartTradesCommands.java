@@ -54,8 +54,7 @@ public final class SmartTradesCommands {
                         .then(SmartTradesConfigCommand.node())
                         .then(
                                 Commands.literal(REROLL_LITERAL)
-                                        .executes(
-                                                context -> reroll(context.getSource())))
+                                        .executes(context -> reroll(context.getSource())))
                         .then(
                                 Commands.literal(FILTER_LITERAL)
                                         .then(filterMutation("add", EnumMutation.ADD))
