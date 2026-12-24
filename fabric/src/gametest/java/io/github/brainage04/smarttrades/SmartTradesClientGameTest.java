@@ -58,6 +58,17 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                     return false;
                 }
             };
+    private static final String REROLL_ANYWAY = "To reroll anyway, ";
+
+    /** The scaled width of a 1920x1080 window at GUI scale 3. */
+    private static final int GUI_WIDTH = 640;
+
+    /**
+     * The hotbar is 182 wide and centred (Hud.java:575), and chat starts at 4
+     * (ChatComponent.java:162).
+     */
+    private static final int LAST_CHAT_LINE_WIDTH = (GUI_WIDTH - 182) / 2 - 4;
+
     private static final List<String> CONTROL_LABELS = List.of("Reroll trades", "Toggle filter");
 
     private static void checkConfigAccess(final MinecraftServer server) {
@@ -174,6 +185,8 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                     return serverState.get();
                                 });
                         context.clickScreenButton("Reroll trades");
+                        ClientGameTestCommands.awaitChat(context, REROLL_ANYWAY);
+                        assertEndsBeforeTheHotbar(context, REROLL_ANYWAY);
                         context.clickScreenButton("Toggle filter");
                         waitForServerCondition(
                                 context,
@@ -251,6 +264,23 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                         server.runOnServer(SmartTradesShowcase::cleanup);
                     }
                 });
+    }
+
+    /** The lowest chat line is as high as the armour bar, which hides the end of a longer line. */
+    private static void assertEndsBeforeTheHotbar(
+            final ClientGameTestContext context, final String start) {
+        final List<String> chat = ClientGameTestCommands.chatLines(context);
+        context.runOnClient(
+                client ->
+                        chat.stream()
+                                .filter(line -> line.startsWith(start))
+                                .filter(line -> client.font.width(line) > LAST_CHAT_LINE_WIDTH)
+                                .findAny()
+                                .ifPresent(
+                                        line -> {
+                                            throw new AssertionError(
+                                                    "The armour bar hides the end of: " + line);
+                                        }));
     }
 
     private static Villager librarian(final MinecraftServer server) {
