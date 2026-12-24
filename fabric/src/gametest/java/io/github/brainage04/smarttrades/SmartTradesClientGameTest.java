@@ -9,6 +9,7 @@ import com.mojang.brigadier.tree.RootCommandNode;
 import io.github.brainage04.brainagelib.gametest.ChatFit;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -122,14 +123,20 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
         }
     }
 
-    @Override
-    public void runTest(final ClientGameTestContext context) {
+    private static void checkInSinglePlayer(final ClientGameTestContext context) {
         try (final TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getServer().runOnServer(SmartTradesClientGameTest::checkConfigAccess);
             final List<String> help =
                     world.getServer()
                             .computeOnServer(server -> ChatFit.answer(server, "smarttrades help"));
             context.runOnClient(_ -> ChatFit.check(help));
+        }
+    }
+
+    @Override
+    public void runTest(final ClientGameTestContext context) {
+        if (!GameTestRecorderEnvironment.isFilm()) {
+            checkInSinglePlayer(context);
         }
         ClientGameTestServers.withDedicatedServer(
                 context,
