@@ -2,6 +2,7 @@ package io.github.brainage04.smarttrades;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -73,7 +74,7 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
     }
 
     /** {@code Mending (minecraft:mending)}, for an ID that the player types or edits. */
-    static Component nameAndId(final HolderLookup.Provider registries, final String id) {
+    private static Component nameAndId(final HolderLookup.Provider registries, final String id) {
         final Component name = enchantmentName(registries, Identifier.parse(id));
         return name.getString().equals(id)
                 ? name
@@ -82,7 +83,17 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
 
     static Component enchantmentNames(
             final HolderLookup.Provider registries, final List<Identifier> ids) {
-        return ComponentUtils.formatList(ids, id -> enchantmentName(registries, id));
+        return list(ids, id -> enchantmentName(registries, id));
+    }
+
+    static Component namesAndIds(final HolderLookup.Provider registries, final List<String> ids) {
+        return list(ids, id -> nameAndId(registries, id));
+    }
+
+    /** The game's own separator is grey, and a list has the colour of its line. */
+    private static <T> Component list(final List<T> ids, final Function<T, Component> name) {
+        return ComponentUtils.formatList(
+                ids, Component.literal(ComponentUtils.DEFAULT_SEPARATOR_TEXT), name);
     }
 
     private static Optional<Identifier> firstEnchantment(final ItemEnchantments enchantments) {
