@@ -198,7 +198,8 @@ public final class SmartTradesShowcase {
                 ITEMS,
                 true);
         plainClick(context, server, sharpness);
-        sneakClick(context, server, thorns);
+        sneakClick(context, server, sharpness);
+        unprotected(context, server, thorns);
         filtered(context, server, thorns);
         protectedFromTheStart(context, server, mending);
         buttonsBlocked(context, server, mending);
@@ -304,11 +305,7 @@ public final class SmartTradesShowcase {
                 context,
                 id,
                 "Sneak and right-click with an emerald",
-                "The Thorns book gives way to new trades, and you keep the emerald");
-        openTrades(context);
-        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
-        ClientGameTestStages.hold(context, READ_TICKS);
-        closeTrades(context);
+                "The librarian gets new trades, and you keep the emerald");
         reroll(context);
         ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
         openTrades(context);
@@ -325,6 +322,27 @@ public final class SmartTradesShowcase {
                 });
         endStage(context, id);
         closeTrades(context);
+    }
+
+    private static void unprotected(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.unprotected";
+        startStage(
+                context,
+                id,
+                "Without a filter",
+                "A reroll throws away this librarian's Thorns book");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        closeTrades(context);
+        reroll(context);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
+        endStage(context, id);
     }
 
     private static void filtered(
