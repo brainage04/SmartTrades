@@ -12,6 +12,7 @@ import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -36,7 +37,8 @@ class SmartTradesConfigManagerTest {
         for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
             assertTrue(document.get(setting.key()).getAsBoolean(), setting.key());
         }
-        assertEquals(EnumSmartTradesSetting.values().length, document.size());
+        assertEquals(15, document.getAsJsonArray("default_protected_enchantments").size());
+        assertEquals(EnumSmartTradesSetting.values().length + 1, document.size());
     }
 
     @Test
@@ -79,6 +81,23 @@ class SmartTradesConfigManagerTest {
             assertFalse(SmartTradesConfigManager.save(), invalid);
             assertEquals(invalid, Files.readString(this.file()));
         }
+    }
+
+    @Test
+    void theProtectedListAcceptsShortIdsAndRejectsAnythingElse() throws IOException {
+        Files.writeString(
+                this.file(),
+                "{\"default_protected_enchantments\": [\"mending\", \"minecraft:mending\"]}");
+        SmartTradesConfigManager.initialize(this.directory);
+        assertEquals(
+                List.of("minecraft:mending"),
+                SmartTradesConfigManager.config().defaultProtectedEnchantments());
+        for (final String invalid :
+                List.of("null", "\"mending\"", "[null]", "[true]", "[5]", "[\"Not An Id\"]")) {
+            Files.writeString(this.file(), "{\"default_protected_enchantments\": " + invalid + "}");
+            assertFalse(SmartTradesConfigManager.reload(), invalid);
+        }
+        assertEquals(1, SmartTradesConfigManager.config().defaultProtectedEnchantments().size());
     }
 
     @Test

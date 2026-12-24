@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.GameTestPlayer;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import io.github.brainage04.smarttrades.gametest.ServerGameTest;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -22,12 +24,14 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
@@ -50,6 +54,8 @@ import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.item.trading.TradeSet;
 import net.minecraft.world.item.trading.TradeSets;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -62,6 +68,7 @@ import net.minecraft.world.phys.Vec3;
 public final class SmartTradesGameTests {
     private SmartTradesGameTests() {}
 
+    @ServerGameTest(maxTicks = 40)
     public static void generatedVillagerTradesAreMaxed(final GameTestHelper helper) {
         helper.runAtTickTime(
                 1,
@@ -91,6 +98,7 @@ public final class SmartTradesGameTests {
                 });
     }
 
+    @ServerGameTest
     public static void settingsIndependentlyControlBookAndItemTradeOutputs(
             final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
@@ -169,6 +177,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void bookTradePriceFollowsTheMaxLevelFormula(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final Holder<Enchantment> sharpness =
@@ -249,6 +258,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void generatedBookTradePricesUseTheMaxLevel(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final HolderSet<Enchantment> doubleTradePrice =
@@ -298,6 +308,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollsUntradedVillagersWithoutProtectedOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
@@ -371,6 +382,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollRecalculatesOpenMerchantResult(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = fixture.player();
@@ -453,6 +465,151 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
+    public static void defaultsProtectOnlyBooksAtTheHighestLevel(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        final Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
+        final Holder<Enchantment> knockback = enchantments.getOrThrow(Enchantments.KNOCKBACK);
+        final int highest = sharpness.value().getMaxLevel();
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper);
+                GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player = fixture.player();
+            final Villager villager =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
+
+            villager.setOffers(bookOffer(sharpness, highest - 1));
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "A lower level must not block a reroll");
+            villager.setOffers(bookOffer(knockback, knockback.value().getMaxLevel()));
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "An enchantment outside the list must not block a reroll");
+            villager.setOffers(
+                    offerOf(
+                            enchantedStack(
+                                    new ItemStack(Items.DIAMOND_SWORD),
+                                    DataComponents.ENCHANTMENTS,
+                                    sharpness,
+                                    highest)));
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "Enchanted gear must not block a reroll");
+
+            villager.setOffers(bookOffer(sharpness, highest + 1));
+            helper.assertTrue(
+                    !TradeRerollService.reroll(player, villager, false),
+                    "A level above the highest must block a reroll too");
+            villager.setOffers(bookOffer(sharpness, highest));
+            helper.assertTrue(
+                    deniedWith(fixture, villager, "smarttrades.reroll.protected"),
+                    "A default at its highest level must block a reroll");
+            final String link =
+                    fixture.messages().stream()
+                            .flatMap(message -> message.toFlatList().stream())
+                            .map(part -> part.getStyle().getClickEvent())
+                            .filter(ClickEvent.RunCommand.class::isInstance)
+                            .map(click -> ((ClickEvent.RunCommand) click).command())
+                            .findFirst()
+                            .orElse("");
+            helper.assertValueEqual(
+                    link,
+                    "/smarttrades filter remove minecraft:enchanted_book minecraft:sharpness",
+                    "the link that lifts the protection");
+            helper.assertTrue(
+                    command(player, link.substring("/smarttrades ".length())) == 1,
+                    "The link must remove the default");
+            helper.assertTrue(
+                    TradeRerollService.reroll(player, villager, false),
+                    "A removed default must not block a reroll");
+
+            villager.setOffers(bookOffer(sharpness, highest));
+            helper.assertTrue(
+                    deniedWith(otherFixture, villager, "smarttrades.reroll.protected"),
+                    "One player's removal must not change another player's defaults");
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 40)
+    public static void theFirstTradeOrRerollIntroducesTheDefaultsOnce(final GameTestHelper helper) {
+        try (GameTestPlayer trader = GameTestPlayer.mock(helper);
+                GameTestPlayer reroller = GameTestPlayer.mock(helper)) {
+            final Villager villager =
+                    createVillager(
+                            helper, helper.getLevel(), VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
+            villager.setOffers(paperOffer());
+            trader.clearMessages();
+            final SmartTradesConfig config = SmartTradesConfigManager.config();
+            final List<String> configured = config.defaultProtectedEnchantments();
+            config.setDefaultProtectedEnchantments(List.of());
+            try {
+                villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
+            } finally {
+                config.setDefaultProtectedEnchantments(configured);
+            }
+            helper.assertTrue(
+                    !toldWith(trader, "smarttrades.intro"),
+                    "Without defaults there is nothing to introduce yet");
+            villager.setTradingPlayer(null);
+            villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
+            helper.assertTrue(
+                    toldWith(trader, "smarttrades.intro"),
+                    "The first trade with defaults must introduce them");
+            helper.assertTrue(
+                    trader.messages().stream()
+                            .anyMatch(message -> message.getString().startsWith("Mending, ")),
+                    "The introduction must name the enchantments");
+            villager.setTradingPlayer(null);
+            trader.clearMessages();
+            villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
+            helper.assertTrue(
+                    !toldWith(trader, "smarttrades.intro"), "The introduction must come only once");
+            villager.setTradingPlayer(null);
+
+            final ServerPlayer player = reroller.player();
+            final PlayerTradeFilters filters = PlayerTradeFilters.shared();
+            filters.clear(player);
+            filters.add(player, TradeFilter.fromStack(new ItemStack(Items.BOOK)));
+            reroller.clearMessages();
+            villager.interact(player, InteractionHand.MAIN_HAND, villager.position());
+            helper.assertTrue(
+                    !toldWith(reroller, "smarttrades.intro"),
+                    "A player who dropped the defaults needs no introduction to them");
+            villager.setTradingPlayer(null);
+
+            config.setDefaultProtectedEnchantments(List.of("minecraft:knockback"));
+            reroller.clearMessages();
+            try {
+                TradeRerollService.reroll(player, villager, false);
+            } finally {
+                config.setDefaultProtectedEnchantments(configured);
+            }
+            helper.assertTrue(
+                    toldWith(reroller, "smarttrades.intro"),
+                    "The first reroll with an applicable default must introduce it");
+        }
+        helper.succeed();
+    }
+
+    private static MerchantOffers bookOffer(
+            final Holder<Enchantment> enchantment, final int enchantmentLevel) {
+        return offerOf(
+                enchantedStack(
+                        new ItemStack(Items.ENCHANTED_BOOK),
+                        DataComponents.STORED_ENCHANTMENTS,
+                        enchantment,
+                        enchantmentLevel));
+    }
+
+    private static MerchantOffers offerOf(final ItemStack result) {
+        final MerchantOffers offers = new MerchantOffers();
+        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD), result, 1, 1, 0));
+        return offers;
+    }
+
+    @ServerGameTest(maxTicks = 40)
     public static void filterCommandsValidateAndIsolatePlayers(final GameTestHelper helper) {
         try (GameTestPlayer playerFixture = GameTestPlayer.mock(helper);
                 GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
@@ -460,8 +617,30 @@ public final class SmartTradesGameTests {
             final ServerPlayer other = otherFixture.player();
             final PlayerTradeFilters filters = PlayerTradeFilters.shared();
             try {
+                final SmartTradesConfig config = SmartTradesConfigManager.config();
+                final List<String> configured = config.defaultProtectedEnchantments();
+                config.setDefaultProtectedEnchantments(List.of("smarttrades:missing"));
+                try {
+                    helper.assertTrue(
+                            command(player, "filter list") == 0,
+                            "An enchantment that does not exist must not be listed");
+                    helper.assertTrue(
+                            command(player, "filter clear") == 0,
+                            "Clearing must agree with an empty list");
+                } finally {
+                    config.setDefaultProtectedEnchantments(configured);
+                }
+                final int defaults = filters.defaults(player).size();
+                helper.assertTrue(defaults == 15, "Every player starts with 15 protections");
                 helper.assertTrue(
-                        command(player, "filter list") == 0, "New players have no filters");
+                        command(player, "filter list") == defaults,
+                        "The list must report the default protections");
+                filters.clear(player);
+                helper.assertTrue(
+                        command(player, "filter list") == 0, "Clearing drops the defaults too");
+                helper.assertTrue(
+                        filters.defaults(other).size() == defaults,
+                        "Clearing must not change another player's defaults");
                 helper.assertTrue(
                         command(player, "filter add minecraft:enchanted_book minecraft:mending")
                                 == 1,
@@ -512,6 +691,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rejectsIneligibleVillagersAndPreservesEmeralds(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer playerFixture = GameTestPlayer.mock(helper);
@@ -582,6 +762,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void spectatorsCannotReroll(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper, GameType.SPECTATOR)) {
             final ServerPlayer player = fixture.player();
@@ -600,6 +781,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void offHandEmeraldsPassThrough(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = fixture.player();
@@ -622,6 +804,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void professionsWithoutNoviceTradesAreRejected(final GameTestHelper helper) {
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final Villager villager =
@@ -664,6 +847,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void filtersMatchBothEnchantmentComponents(final GameTestHelper helper) {
         final var registry =
                 helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -722,6 +906,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void configSettingsControlOnlyNewOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final SmartTradesConfig config = SmartTradesConfigManager.config();
@@ -798,6 +983,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void levelUpMaximizesOnlyTheNewOffers(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final SmartTradesConfig config = SmartTradesConfigManager.config();
@@ -857,6 +1043,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollCommandReachesTheWholeTradingRange(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper, GameType.SURVIVAL)) {
@@ -885,6 +1072,7 @@ public final class SmartTradesGameTests {
                     createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
             try {
                 withinRange.snapTo(player.getX(), player.getY() + 10.0, player.getZ());
+                withinRange.setOffers(paperOffer());
                 withinRange.setTradingPlayer(player);
                 helper.assertTrue(
                         withinRange.stillValid(player),
@@ -904,6 +1092,7 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void rerollCooldownSpacesRepeatedRerolls(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final GameTestPlayer fixture = GameTestPlayer.mock(helper);
@@ -967,6 +1156,7 @@ public final class SmartTradesGameTests {
         }
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void sneakClickOnUnrerollableVillagerOpensTrading(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
@@ -1021,16 +1211,16 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 40)
     public static void configCommandsChangeSaveAndReloadSettings(final GameTestHelper helper) {
         final boolean oldBooks = SmartTradesConfigManager.config().maxEnchantedBookTrades();
         final boolean oldItems = SmartTradesConfigManager.config().maxEnchantedItemTrades();
         final CommandDispatcher<CommandSourceStack> dispatcher =
                 helper.getLevel().getServer().getCommands().getDispatcher();
         final CommandSourceStack operator =
-                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+                helper.getLevel().getServer().createCommandSourceStack();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
-            final CommandSourceStack player =
-                    fixture.player().createCommandSourceStack().withSuppressedOutput();
+            final CommandSourceStack player = fixture.player().createCommandSourceStack();
             configCommand(helper, operator, "config max_enchanted_book_trades enable");
             configCommand(helper, operator, "config max_enchanted_item_trades enable");
 
@@ -1048,7 +1238,15 @@ public final class SmartTradesGameTests {
             helper.assertTrue(
                     SmartTradesConfigManager.config().maxEnchantedBookTrades(),
                     "Toggle must flip the setting");
-            configCommand(helper, operator, "config max_enchanted_item_trades status");
+            fixture.clearMessages();
+            configCommand(
+                    helper,
+                    player.withPermission(PermissionSet.ALL_PERMISSIONS),
+                    "config max_enchanted_item_trades status");
+            helper.assertTrue(
+                    fixture.received("[SmartTrades] Max Enchanted Item Trades: enabled"),
+                    "The reply must show the setting's name, not its key: "
+                            + fixture.messageTexts());
             configCommand(helper, operator, "config status");
             configCommand(helper, operator, "config");
 
@@ -1086,10 +1284,38 @@ public final class SmartTradesGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest
+    public static void aCommandBlockCannotChangeSettings(final GameTestHelper helper) {
+        final BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, Blocks.COMMAND_BLOCK);
+        final CommandSourceStack block =
+                helper.getBlockEntity(pos, CommandBlockEntity.class)
+                        .getCommandBlock()
+                        .createCommandSourceStack(helper.getLevel(), CommandSource.NULL);
+        final boolean before = SmartTradesConfigManager.config().maxEnchantedBookTrades();
+        try {
+            helper.getLevel()
+                    .getServer()
+                    .getCommands()
+                    .getDispatcher()
+                    .execute("smarttrades config max_enchanted_book_trades toggle", block);
+            helper.fail(Component.literal("A command block must not change settings"));
+        } catch (CommandSyntaxException expected) {
+            helper.assertTrue(
+                    SmartTradesConfigManager.config().maxEnchantedBookTrades() == before,
+                    "A refused command must not change a setting");
+        } finally {
+            SmartTradesConfigManager.config().setMaxEnchantedBookTrades(before);
+            SmartTradesConfigManager.save();
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 40)
     public static void filtersPersistToTheConfigFileAndReload(final GameTestHelper helper) {
         final PlayerTradeFilters filters = PlayerTradeFilters.shared();
         final CommandSourceStack operator =
-                helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+                helper.getLevel().getServer().createCommandSourceStack();
         final Path file = filters.file();
         helper.assertTrue(file != null, "The server start must have loaded the filter file");
         final String original = readFile(file);
@@ -1199,11 +1425,7 @@ public final class SmartTradesGameTests {
     }
 
     private static MerchantOffers paperOffer() {
-        final MerchantOffers offers = new MerchantOffers();
-        offers.add(
-                new MerchantOffer(
-                        new ItemCost(Items.EMERALD), new ItemStack(Items.PAPER), 1, 1, 0));
-        return offers;
+        return offerOf(new ItemStack(Items.PAPER));
     }
 
     private static boolean offersPaper(final Villager villager) {

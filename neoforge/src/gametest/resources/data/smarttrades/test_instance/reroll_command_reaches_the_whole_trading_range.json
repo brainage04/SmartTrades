@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 40,
-  "type": "minecraft:function",
-  "function": "smarttrades:reroll_command_reaches_the_whole_trading_range"
-}

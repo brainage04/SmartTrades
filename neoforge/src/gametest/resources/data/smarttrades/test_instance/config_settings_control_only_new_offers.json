@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 40,
-  "type": "minecraft:function",
-  "function": "smarttrades:config_settings_control_only_new_offers"
-}

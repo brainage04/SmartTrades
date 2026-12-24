@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 40,
-  "type": "minecraft:function",
-  "function": "smarttrades:filter_commands_validate_and_isolate_players"
-}

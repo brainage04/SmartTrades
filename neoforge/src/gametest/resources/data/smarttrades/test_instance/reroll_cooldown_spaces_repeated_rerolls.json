@@ -1,7 +1,0 @@
-{
-  "environment": "minecraft:default",
-  "structure": "minecraftmodconventions:empty",
-  "max_ticks": 40,
-  "type": "minecraft:function",
-  "function": "smarttrades:reroll_cooldown_spaces_repeated_rerolls"
-}

@@ -1,5 +1,6 @@
 package io.github.brainage04.smarttrades;
 
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -7,6 +8,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
@@ -57,15 +59,22 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
         if (this.enchantment.isEmpty()) {
             return itemName;
         }
-        final Identifier id = this.enchantment.get();
-        final Component enchantmentName =
-                registries
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .get(ResourceKey.create(Registries.ENCHANTMENT, id))
-                        .map(found -> found.value().description())
-                        .orElseGet(() -> Component.literal(id.toString()));
+        final Component enchantmentName = enchantmentName(registries, this.enchantment.get());
         return Component.translatableWithFallback(
                 "smarttrades.filter.enchanted", "%s (%s)", itemName, enchantmentName);
+    }
+
+    static Component enchantmentName(final HolderLookup.Provider registries, final Identifier id) {
+        return registries
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .get(ResourceKey.create(Registries.ENCHANTMENT, id))
+                .<Component>map(enchantment -> enchantment.value().description())
+                .orElseGet(() -> Component.literal(id.toString()));
+    }
+
+    static Component enchantmentNames(
+            final HolderLookup.Provider registries, final List<Identifier> ids) {
+        return ComponentUtils.formatList(ids, id -> enchantmentName(registries, id));
     }
 
     private static Optional<Identifier> firstEnchantment(final ItemEnchantments enchantments) {

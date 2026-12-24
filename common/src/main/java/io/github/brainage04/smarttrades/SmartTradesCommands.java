@@ -35,7 +35,7 @@ public final class SmartTradesCommands {
                     .line(
                             "/smarttrades filter <add|remove|toggle> <item> [enchantment] – protect trades")
                     .line("/smarttrades filter <list|clear> – show or clear your protected trades")
-                    .line("/smarttrades config – operator-only settings");
+                    .line("/smarttrades config – settings for operators and world owners");
 
     private SmartTradesCommands() {}
 
@@ -218,8 +218,20 @@ public final class SmartTradesCommands {
 
     private static int list(final CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        final List<TradeFilter> filters =
-                PlayerTradeFilters.shared().get(source.getPlayerOrException());
+        final ServerPlayer player = source.getPlayerOrException();
+        final List<TradeFilter> filters = PlayerTradeFilters.shared().get(player);
+        final List<Identifier> defaults = PlayerTradeFilters.shared().defaults(player);
+        if (!defaults.isEmpty()) {
+            SmartTrades.FEEDBACK.neutral(
+                    source,
+                    Component.translatableWithFallback(
+                            "smarttrades.filter.defaults",
+                            "Protected on books at their highest level: %s",
+                            TradeFilter.enchantmentNames(source.registryAccess(), defaults)));
+            if (filters.isEmpty()) {
+                return defaults.size();
+            }
+        }
         if (filters.isEmpty()) {
             SmartTrades.FEEDBACK.neutral(
                     source,
@@ -241,7 +253,7 @@ public final class SmartTradesCommands {
                                         "smarttrades.filter.entry",
                                         "- %s",
                                         filter.description(source.registryAccess()))));
-        return filters.size();
+        return filters.size() + defaults.size();
     }
 
     private static int clear(final CommandSourceStack source)

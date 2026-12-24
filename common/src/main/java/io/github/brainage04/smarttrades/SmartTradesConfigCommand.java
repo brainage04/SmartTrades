@@ -8,6 +8,8 @@ import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 final class SmartTradesConfigCommand {
     private static final String STATUS = "status";
@@ -17,7 +19,7 @@ final class SmartTradesConfigCommand {
     static LiteralArgumentBuilder<CommandSourceStack> node() {
         final LiteralArgumentBuilder<CommandSourceStack> config =
                 literal("config")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(SmartTradesConfigCommand::canConfigure)
                         .executes(context -> showAll(context.getSource()))
                         .then(literal(STATUS).executes(context -> showAll(context.getSource())))
                         .then(literal("reload").executes(context -> reload(context.getSource())));
@@ -50,22 +52,49 @@ final class SmartTradesConfigCommand {
                                                                         .config()))));
     }
 
+    /**
+     * Operators and the owner of a single-player world. Not command blocks, signs and functions,
+     * since one file applies to every world.
+     */
+    private static boolean canConfigure(final CommandSourceStack source) {
+        // Functions run silent (FunctionCommand.java:107).
+        if (source.isSilent()) {
+            return false;
+        }
+        final ServerPlayer player = source.getPlayer();
+        // A sign or /execute as names a player who did not send the command.
+        if (player != null && source.withSource(player.commandSource()) == source) {
+            return Commands.LEVEL_GAMEMASTERS.check(source.permissions())
+                    || source.getServer().isSingleplayerOwner(player.nameAndId());
+        }
+        // The console and RCON. A command block has level 2.
+        // A function is compiled without a server, at function-permission-level of
+        // server.properties
+        // (Commands.createCompilationContext).
+        return source.getServer() != null && Commands.LEVEL_OWNERS.check(source.permissions());
+    }
+
     private static int showAll(final CommandSourceStack source) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
         for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
             SmartTrades.FEEDBACK.neutral(
-                    source, "%s: %s", setting.key(), state(setting.get(config)));
+                    source, setting.displayName().append(": " + state(setting.get(config))));
         }
-        return EnumSmartTradesSetting.values().length;
+        SmartTrades.FEEDBACK.neutral(
+                source,
+                Component.translatableWithFallback(
+                                "config.smarttrades.default_protected_enchantments",
+                                "Default Protected Enchantments")
+                        .append(": " + String.join(", ", config.defaultProtectedEnchantments())));
+        return EnumSmartTradesSetting.values().length + 1;
     }
 
     private static int showOne(
             final CommandSourceStack source, final EnumSmartTradesSetting setting) {
         return SmartTrades.FEEDBACK.neutral(
                 source,
-                "%s: %s",
-                setting.key(),
-                state(setting.get(SmartTradesConfigManager.config())));
+                setting.displayName()
+                        .append(": " + state(setting.get(SmartTradesConfigManager.config()))));
     }
 
     private static int change(
@@ -76,13 +105,17 @@ final class SmartTradesConfigCommand {
         if (!SmartTradesConfigManager.save()) {
             return SmartTrades.FEEDBACK.failure(
                     source,
-                    "%s is %s for this session, but %s could not be saved.",
-                    setting.key(),
-                    state(enabled),
-                    SmartTradesConfigManager.FILE_NAME);
+                    setting.displayName()
+                            .append(
+                                    " is %s for this session, but %s could not be saved."
+                                            .formatted(
+                                                    state(enabled),
+                                                    SmartTradesConfigManager.FILE_NAME)));
         }
         return SmartTrades.FEEDBACK.success(
-                source, "%s is now %s.", true, setting.key(), state(enabled));
+                source,
+                setting.displayName().append(" is now %s.".formatted(state(enabled))),
+                true);
     }
 
     private static int reload(final CommandSourceStack source) {

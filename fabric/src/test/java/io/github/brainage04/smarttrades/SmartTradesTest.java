@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,9 +13,11 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,6 +28,31 @@ class SmartTradesTest {
     static void bootstrapMinecraft() throws ClassNotFoundException {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    @BeforeEach
+    void loadConfig() {
+        SmartTradesConfigManager.initialize(this.directory);
+    }
+
+    @Test
+    void removedDefaultsAndTheIntroductionSurviveAReload() {
+        final Path file = this.directory.resolve(PlayerTradeFilters.FILE_NAME);
+        final PlayerTradeFilters filters = new PlayerTradeFilters();
+        filters.load(file);
+        final UUID player = new UUID(0, 1);
+        final TradeFilter mendingBook =
+                new TradeFilter(
+                        BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK),
+                        Optional.of(Identifier.withDefaultNamespace("mending")));
+        assertTrue(filters.introduce(player));
+        assertTrue(filters.remove(player, mendingBook).changed());
+
+        final PlayerTradeFilters restored = new PlayerTradeFilters();
+        restored.load(file);
+        assertFalse(restored.introduce(player));
+        assertFalse(restored.remove(player, mendingBook).changed());
+        assertTrue(restored.remove(new UUID(0, 2), mendingBook).changed());
     }
 
     @Test
@@ -67,8 +95,8 @@ class SmartTradesTest {
         restored.load(file);
         assertEquals(List.of(books), restored.get(firstPlayer));
         assertEquals(List.of(swords), restored.get(secondPlayer));
-        assertTrue(restored.clear(firstPlayer).changed());
-        assertFalse(restored.clear(firstPlayer).changed());
+        assertTrue(restored.clear(firstPlayer, List.of()).changed());
+        assertFalse(restored.clear(firstPlayer, List.of()).changed());
         assertEquals(List.of(swords), restored.get(secondPlayer));
     }
 
