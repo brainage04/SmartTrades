@@ -14,15 +14,22 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -88,7 +95,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                         .server()
                         .computeOnServer(
                                 _ ->
-                                        SmartTradesShowcase.firstEnchantedTrade(librarian, true)
+                                        firstEnchantedTrade(librarian, true)
                                                 .get(DataComponents.STORED_ENCHANTMENTS)
                                                 .keySet()
                                                 .iterator()
@@ -146,7 +153,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                                             .setMaxEnchantedItemTrades(true);
                                     final Vec3 at = view.at(VILLAGER_DISTANCE, 0.0D, 0.0D);
                                     final Villager found =
-                                            SmartTradesShowcase.generatedVillager(
+                                            generatedVillager(
                                                     level, profession, 1, book, at.x, at.y, at.z);
                                     final float yaw = view.yaw() + 180.0F;
                                     found.setYRot(yaw);
@@ -194,7 +201,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                         .computeOnServer(
                                 _ -> {
                                     final ItemStack wanted =
-                                            SmartTradesShowcase.firstEnchantedTrade(villager, book);
+                                            firstEnchantedTrade(villager, book);
                                     final MerchantOffers offers = villager.getOffers();
                                     for (int index = 0; index < offers.size(); index++) {
                                         if (ItemStack.matches(
@@ -267,5 +274,71 @@ public final class SmartTradesGallery implements FabricClientGameTest {
                         new ItemStack(Items.TORCH, 33),
                         new ItemStack(Items.WATER_BUCKET))
                 .vitals(20.0F, 19, 24, 0.3F, 0.0F);
+    }
+
+    private static Villager generatedVillager(
+            final ServerLevel level,
+            final ResourceKey<VillagerProfession> profession,
+            final int professionLevel,
+            final boolean bookTrade,
+            final double x,
+            final double y,
+            final double z) {
+        for (int attempt = 0; attempt < 40; attempt++) {
+            final Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+            if (villager == null) {
+                throw new AssertionError("Expected villager creation to succeed.");
+            }
+            villager.setPos(x, y, z);
+            villager.setNoAi(true);
+            villager.getRandom().setSeed(100L + attempt);
+            villager.setVillagerData(
+                    villager.getVillagerData()
+                            .withProfession(level.registryAccess(), profession)
+                            .withLevel(professionLevel));
+            level.addFreshEntity(villager);
+            if (hasMaxedGeneratedTrade(villager, bookTrade)) {
+                return villager;
+            }
+            villager.discard();
+        }
+        throw new AssertionError(
+                "Expected a generated "
+                        + (bookTrade ? "librarian book" : "equipment")
+                        + " trade with enchantments.");
+    }
+
+    private static boolean hasMaxedGeneratedTrade(
+            final Villager villager, final boolean bookTrade) {
+        for (MerchantOffer offer : villager.getOffers()) {
+            final ItemEnchantments enchantments =
+                    offer.getResult()
+                            .getOrDefault(enchantmentComponent(bookTrade), ItemEnchantments.EMPTY);
+            if (!enchantments.isEmpty()) {
+                for (Holder<Enchantment> enchantment : enchantments.keySet()) {
+                    if (enchantments.getLevel(enchantment) != enchantment.value().getMaxLevel()) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ItemStack firstEnchantedTrade(final Villager villager, final boolean bookTrade) {
+        for (MerchantOffer offer : villager.getOffers()) {
+            if (!offer.getResult()
+                    .getOrDefault(enchantmentComponent(bookTrade), ItemEnchantments.EMPTY)
+                    .isEmpty()) {
+                return offer.getResult().copy();
+            }
+        }
+        throw new AssertionError("Expected a generated enchanted trade result.");
+    }
+
+    private static DataComponentType<ItemEnchantments> enchantmentComponent(
+            final boolean bookTrade) {
+        return bookTrade ? DataComponents.STORED_ENCHANTMENTS : DataComponents.ENCHANTMENTS;
     }
 }
