@@ -7,6 +7,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.util.List;
 import java.util.Properties;
@@ -72,6 +73,7 @@ public final class SmartTradesShowcase {
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final int IDLE_TICKS = 5;
     private static final double HORIZON = 100.0D;
+    private static final String MAXED_BOOK = "Sharpness V";
     private static final int TIMEOUT_TICKS = 100;
     private static final int VIEW_DISTANCE = 12;
     private static final int MAX_SEED = 200_000;
@@ -167,7 +169,7 @@ public final class SmartTradesShowcase {
                 server,
                 "smarttrades.books_on",
                 "Enchanted books at their maximum level",
-                "The same roll is now a Sharpness V book",
+                "The same roll is now a " + MAXED_BOOK + " book",
                 VillagerProfession.LIBRARIAN,
                 1,
                 sharpness,
@@ -600,7 +602,12 @@ public final class SmartTradesShowcase {
             final String title,
             final String subtitle) {
         ClientGameTestStages.markStage(id);
-        ClientGameTestRecorder.showStep(context, id, title, subtitle);
+        if (subtitle.contains(MAXED_BOOK)) {
+            FilmMeasurements.showNamedStep(
+                    context, id, title, subtitle, "", MAXED_BOOK, "The book's name");
+        } else {
+            ClientGameTestRecorder.showStep(context, id, title, subtitle);
+        }
     }
 
     private static void endStage(final ClientGameTestContext context, final String id) {
