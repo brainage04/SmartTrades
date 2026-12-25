@@ -34,6 +34,15 @@ final class RerollAnswer {
     /** The chat's default width in pixels (ChatComponent.java:416-420). */
     private static final int CHAT_WIDTH = 320;
 
+    /**
+     * The letters of the game's font that take fewer than 6 pixels, each at the index of its width.
+     */
+    private static final List<String> NARROW_LETTERS =
+            List.of("", "", "!,.:;i|", "'l", " It()[]", "fk");
+
+    private static final int LETTER_WIDTH = 6;
+    private static final int OTHER_WIDTH = 9;
+
     private final ServerPlayer player;
     private final HolderLookup.RegistryLookup<Enchantment> enchantments;
 
@@ -271,18 +280,17 @@ final class RerollAnswer {
         return width(" " + text.getString());
     }
 
-    /** At least the width in the game's own font, whose letters take up to 6 pixels. */
+    /** At least the width in the game's own font. */
     private static int width(final String text) {
-        return text.chars()
-                .map(
-                        character ->
-                                switch (character) {
-                                    case '!', ',', '.', ':', ';', 'i', '|' -> 2;
-                                    case '\'', 'l' -> 3;
-                                    case ' ', 'I', 't', '(', ')', '[', ']' -> 4;
-                                    case 'f', 'k' -> 5;
-                                    default -> character < 128 ? 6 : 9;
-                                })
-                .sum();
+        return text.chars().map(RerollAnswer::width).sum();
+    }
+
+    private static int width(final int character) {
+        for (int width = 0; width < NARROW_LETTERS.size(); width++) {
+            if (NARROW_LETTERS.get(width).indexOf(character) >= 0) {
+                return width;
+            }
+        }
+        return character > '~' ? OTHER_WIDTH : LETTER_WIDTH;
     }
 }
