@@ -294,6 +294,10 @@ public final class SmartTradesShowcase {
                 id,
                 "Your first reroll",
                 "Chat shows your keep list, and a click changes it");
+        ClientGameTestStages.allowHiddenChange(
+                context,
+                "config " + PlayerTradeFilters.FILE_NAME,
+                "the mod notes that this player has seen the list");
         ClientGameTestStages.allowInstantText(
                 context, "/smarttrades filter", "a click on the chat puts it there");
         reroll(context);
