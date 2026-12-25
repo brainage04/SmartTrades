@@ -11,7 +11,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -27,9 +26,6 @@ import net.minecraft.world.item.trading.MerchantOffers;
  */
 public final class PlayerTradeFilters {
     public static final String FILE_NAME = "smarttrades-players.json";
-
-    private static final Identifier ENCHANTED_BOOK =
-            BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK);
 
     private static final PlayerTradeFilters SHARED = new PlayerTradeFilters();
 
@@ -140,7 +136,7 @@ public final class PlayerTradeFilters {
         final PlayerFilters filters = this.store.getOrCreate(player);
         final boolean removed = filters.filters.remove(StoredFilter.of(filter));
         final String defaultId =
-                filter.item().equals(ENCHANTED_BOOK)
+                filter.item().equals(TradeFilter.ENCHANTED_BOOK)
                         ? filter.enchantment().map(Identifier::toString).orElse(null)
                         : null;
         final boolean dropped =
@@ -224,7 +220,7 @@ public final class PlayerTradeFilters {
                 if (id != null
                         && entry.getIntValue() >= entry.getKey().value().getMaxLevel()
                         && defaults.contains(id.toString())) {
-                    return Optional.of(new TradeFilter(ENCHANTED_BOOK, Optional.of(id)));
+                    return Optional.of(new TradeFilter(TradeFilter.ENCHANTED_BOOK, Optional.of(id)));
                 }
             }
         }

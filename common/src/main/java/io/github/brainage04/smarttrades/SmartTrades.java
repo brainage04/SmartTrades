@@ -106,6 +106,29 @@ public final class SmartTrades {
         return maximize ? maxLevel : rolledLevel;
     }
 
+    /**
+     * What an item's enchantments add to its price. Vanilla adds the enchanting level it rolled
+     * (EnchantWithLevelsFunction.java:77-84). A raised enchantment adds at least the enchanting
+     * level it needs, which is the one that Enchantment.getMinCost gives for its maximum. The trade
+     * itself keeps the price at one stack (TradeCost.java:35).
+     */
+    public static int itemTradeCost(final ItemStack stack, final int rolledCost) {
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        if (!config.raiseEnchantedItemPrices() || !config.maxEnchantedItemTrades()) {
+            return rolledCost;
+        }
+        int cost = rolledCost;
+        for (final var entry :
+                stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)
+                        .entrySet()) {
+            final Enchantment enchantment = entry.getKey().value();
+            if (entry.getIntValue() < enchantment.getMaxLevel()) {
+                cost = Math.max(cost, enchantment.getMinCost(enchantment.getMaxLevel()));
+            }
+        }
+        return cost;
+    }
+
     public static void maximizeNewVillagerOffers(
             final Villager villager, final int firstOfferIndex) {
         final MerchantOffers offers = villager.getOffers();

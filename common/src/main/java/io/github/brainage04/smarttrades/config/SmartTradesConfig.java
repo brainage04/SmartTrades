@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 public final class SmartTradesConfig {
     public static final String MAX_ENCHANTED_BOOK_TRADES_KEY = "max_enchanted_book_trades";
     public static final String MAX_ENCHANTED_ITEM_TRADES_KEY = "max_enchanted_item_trades";
+    public static final String RAISE_ENCHANTED_ITEM_PRICES_KEY = "raise_enchanted_item_prices";
     public static final String DEFAULT_PROTECTED_ENCHANTMENTS_KEY =
             "default_protected_enchantments";
 
@@ -23,6 +24,9 @@ public final class SmartTradesConfig {
 
     @SerializedName(MAX_ENCHANTED_ITEM_TRADES_KEY)
     private volatile boolean maxEnchantedItemTrades = true;
+
+    @SerializedName(RAISE_ENCHANTED_ITEM_PRICES_KEY)
+    private volatile boolean raiseEnchantedItemPrices;
 
     @SerializedName(DEFAULT_PROTECTED_ENCHANTMENTS_KEY)
     private volatile List<String> defaultProtectedEnchantments =
@@ -55,5 +59,13 @@ public final class SmartTradesConfig {
 
     public void setMaxEnchantedItemTrades(final boolean value) {
         this.maxEnchantedItemTrades = value;
+    }
+
+    public boolean raiseEnchantedItemPrices() {
+        return this.raiseEnchantedItemPrices;
+    }
+
+    public void setRaiseEnchantedItemPrices(final boolean value) {
+        this.raiseEnchantedItemPrices = value;
     }
 }

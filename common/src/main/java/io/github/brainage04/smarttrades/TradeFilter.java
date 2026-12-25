@@ -13,10 +13,13 @@ import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
+    static final Identifier ENCHANTED_BOOK = BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK);
+
     public static TradeFilter fromStack(final ItemStack stack) {
         final Identifier item = BuiltInRegistries.ITEM.getKey(stack.getItem());
         final Optional<Identifier> enchantment =
@@ -50,6 +53,13 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
         return this.item + this.enchantment.map(id -> " " + id).orElse("");
     }
 
+    /** A book is known by its enchantment. */
+    Component shortName(final HolderLookup.Provider registries) {
+        return this.item.equals(ENCHANTED_BOOK) && this.enchantment.isPresent()
+                ? enchantmentName(registries, this.enchantment.get())
+                : this.description(registries);
+    }
+
     /** The game's own names. An ID is left only for content that is no longer installed. */
     public Component description(final HolderLookup.Provider registries) {
         final Component itemName =
@@ -61,8 +71,15 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
             return itemName;
         }
         final Component enchantmentName = enchantmentName(registries, this.enchantment.get());
+        if (this.item.equals(ENCHANTED_BOOK)) {
+            return bookName(enchantmentName);
+        }
         return Component.translatableWithFallback(
                 "smarttrades.filter.enchanted", "%s (%s)", itemName, enchantmentName);
+    }
+
+    static Component bookName(final Component enchantment) {
+        return Component.translatableWithFallback("smarttrades.trade.book", "%s book", enchantment);
     }
 
     static Component enchantmentName(final HolderLookup.Provider registries, final Identifier id) {

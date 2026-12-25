@@ -15,7 +15,12 @@ public enum EnumSmartTradesSetting {
             SmartTradesConfig.MAX_ENCHANTED_ITEM_TRADES_KEY,
             "Max Enchanted Item Trades",
             SmartTradesConfig::maxEnchantedItemTrades,
-            SmartTradesConfig::setMaxEnchantedItemTrades);
+            SmartTradesConfig::setMaxEnchantedItemTrades),
+    RAISE_ENCHANTED_ITEM_PRICES(
+            SmartTradesConfig.RAISE_ENCHANTED_ITEM_PRICES_KEY,
+            "Raise Enchanted Item Prices",
+            SmartTradesConfig::raiseEnchantedItemPrices,
+            SmartTradesConfig::setRaiseEnchantedItemPrices);
 
     private final String key;
     private final Component displayName;

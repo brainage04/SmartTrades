@@ -35,9 +35,9 @@ public final class SmartTradesCommands {
                     .command("/smarttrades reroll", "reroll the open villager")
                     .command(
                             "/smarttrades filter <add|remove|toggle>",
-                            "protect a trade",
+                            "change your keep list",
                             "Then the item and, if you like, one enchantment")
-                    .command("/smarttrades filter <list|clear>", "your protected trades")
+                    .command("/smarttrades filter <list|clear>", "show or empty your keep list")
                     .operatorCommand("/smarttrades config", "show and change the settings");
 
     private SmartTradesCommands() {}
@@ -176,8 +176,8 @@ public final class SmartTradesCommands {
                         removed,
                         "removed",
                         "not_found",
-                        "Removed protection for %s.",
-                        "No protection existed for %s.",
+                        "%s is no longer on your keep list.",
+                        "%s is not on your keep list.",
                         filter);
             }
         }
@@ -186,8 +186,8 @@ public final class SmartTradesCommands {
                 filters.add(player, filter),
                 "added",
                 "already_added",
-                "Protected %s.",
-                "Already protected %s.",
+                "%s is now on your keep list.",
+                "%s is already on your keep list.",
                 filter);
     }
 
@@ -239,19 +239,19 @@ public final class SmartTradesCommands {
                     AnswerRows.Cell.of(
                             Component.translatableWithFallback(
                                     "smarttrades.filter.defaults",
-                                    "Protected on books at their highest level"),
+                                    "Books kept at their highest level"),
                             TradeFilter.enchantmentNames(source.registryAccess(), defaults)));
         }
         if (!filters.isEmpty()) {
             rows.heading(
                     Component.translatableWithFallback(
                             "smarttrades.filter.list",
-                            "Protected villager trades (%s):",
+                            "Trades you added (%s):",
                             filters.size()));
         } else if (defaults.isEmpty()) {
             rows.text(
                     Component.translatableWithFallback(
-                            "smarttrades.filter.empty", "You have no protected villager trades."));
+                            "smarttrades.filter.empty", "Your keep list is empty."));
         }
         for (final TradeFilter filter : filters) {
             rows.entry(filter.description(source.registryAccess()));
@@ -272,8 +272,8 @@ public final class SmartTradesCommands {
                                 ? "smarttrades.filter.cleared"
                                 : "smarttrades.filter.empty",
                         change.changed()
-                                ? "Cleared all protected villager trades."
-                                : "You have no protected villager trades."));
+                                ? "Your keep list is now empty."
+                                : "Your keep list is empty."));
     }
 
     private enum EnumMutation {

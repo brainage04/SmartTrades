@@ -1,13 +1,12 @@
 package io.github.brainage04.smarttrades;
 
+import io.github.brainage04.brainagelib.feedback.AnswerRows;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -19,20 +18,28 @@ import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
+import org.jetbrains.annotations.Nullable;
 
 public final class TradeRerollService {
     public static final int REROLL_COOLDOWN_TICKS = 10;
 
-    private static final Map<ServerPlayer, Integer> COOLDOWN_END_TICKS = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Pause> PAUSES = new WeakHashMap<>();
 
     private TradeRerollService() {}
 
+    /**
+     * Until when a player's clicks do nothing: on every villager after a reroll, and after a
+     * refusal only on the villager that was refused.
+     */
+    private record Pause(int endTick, @Nullable UUID refused) {}
+
+    /** Sneaking with an emerald is the reroll gesture. It never opens the trades. */
     public static InteractionResult interact(
             final Player player, final Entity target, final InteractionHand hand) {
         if (!(target instanceof Villager villager)
                 || player.isSpectator()
-                || hand != InteractionHand.MAIN_HAND
                 || !player.isShiftKeyDown()
                 || !player.getMainHandItem().is(Items.EMERALD)) {
             return InteractionResult.PASS;
@@ -42,36 +49,42 @@ public final class TradeRerollService {
             // and must leave the interaction to the attempt packet it sends.
             return InteractionResult.PASS;
         }
-        if (isCoolingDown(serverPlayer)) {
-            // A held use key sends one interaction every 4 ticks (Minecraft.java:1693,1965), so
-            // without this the sneak-click would reroll once and then open the screen 4 ticks
-            // later. The cooldown consumes the gesture, as it did before trading opened here.
-            return InteractionResult.SUCCESS;
-        }
-        // A refusal still sends its reason, as it did before the refusal earned a trading screen.
-        if (reroll(serverPlayer, villager, true)) {
-            finishReroll(serverPlayer);
-        } else {
-            openTrading(serverPlayer, villager, hand);
+        // A client that expects nothing from the main hand, as on a sleeping villager, sends the
+        // other hand too (Minecraft.java:1699-1722).
+        if (hand == InteractionHand.MAIN_HAND && !isPaused(serverPlayer, villager)) {
+            if (reroll(serverPlayer, villager, true)) {
+                pause(serverPlayer, null);
+            } else {
+                pause(serverPlayer, villager.getUUID());
+            }
         }
         return InteractionResult.SUCCESS;
     }
 
-    private static void openTrading(
-            final ServerPlayer player, final Villager villager, final InteractionHand hand) {
-        // NeoForge will not trade while the player is sneaking: its Villager.mobInteract returns
-        // the Mob result, which opens nothing, when Player.isSecondaryUseActive is true (the
-        // isSecondaryUseActive branch its patches add to Villager.mobInteract). Clearing the flag
-        // for this call opens trading through vanilla's own guards and screen on both loaders. The
-        // villager's interact never posts NeoForge's PlayerInteractEvent, so this cannot re-enter
-        // the mod.
-        final boolean sneaking = player.isShiftKeyDown();
-        player.setShiftKeyDown(false);
-        try {
-            villager.interact(player, hand, villager.position());
-        } finally {
-            player.setShiftKeyDown(sneaking);
+    /**
+     * A held use key sends one interaction every 4 ticks (Minecraft.java:1693,1965). It rerolls
+     * again after each cooldown, but a refusal is said once for as long as the key stays down.
+     */
+    private static boolean isPaused(final ServerPlayer player, final Villager villager) {
+        if (isCoolingDown(player)) {
+            return true;
         }
+        final Pause pause = PAUSES.get(player);
+        if (pause == null
+                || !villager.getUUID().equals(pause.refused())
+                || tick(player) >= pause.endTick()) {
+            return false;
+        }
+        pause(player, pause.refused());
+        return true;
+    }
+
+    private static void pause(final ServerPlayer player, final @Nullable UUID refused) {
+        PAUSES.put(player, new Pause(tick(player) + REROLL_COOLDOWN_TICKS, refused));
+    }
+
+    private static int tick(final ServerPlayer player) {
+        return player.level().getServer().getTickCount();
     }
 
     public static int rerollTradingVillager(final ServerPlayer player) {
@@ -92,36 +105,27 @@ public final class TradeRerollService {
             SmartTrades.FEEDBACK.error(
                     player,
                     Component.translatableWithFallback(
-                            "smarttrades.reroll.open_screen",
-                            "Open a villager trading screen before using this reroll command."));
+                            "smarttrades.reroll.open_screen", "Open a villager's trades first."));
             return 0;
         }
         if (isCoolingDown(player) || !reroll(player, villager.get(), true)) {
             return 0;
         }
-        finishReroll(player);
+        pause(player, null);
         return 1;
     }
 
     static boolean isCoolingDown(final ServerPlayer player) {
-        final Integer cooldownEnd = COOLDOWN_END_TICKS.get(player);
-        return cooldownEnd != null && player.level().getServer().getTickCount() < cooldownEnd;
+        final Pause pause = PAUSES.get(player);
+        return pause != null && pause.refused() == null && tick(player) < pause.endTick();
     }
 
-    private static void finishReroll(final ServerPlayer player) {
-        COOLDOWN_END_TICKS.put(
-                player, player.level().getServer().getTickCount() + REROLL_COOLDOWN_TICKS);
-        SmartTrades.FEEDBACK.success(
-                player,
-                Component.translatableWithFallback(
-                        "smarttrades.reroll.success", "Villager trades rerolled."));
-    }
-
+    /** Rerolls when nothing stands against it. With {@code announce} the player is told either. */
     public static boolean reroll(
-            final ServerPlayer player, final Villager villager, final boolean announceDenial) {
+            final ServerPlayer player, final Villager villager, final boolean announce) {
         final Component denial = eligibilityFailure(player, villager);
         if (denial != null) {
-            if (announceDenial) {
+            if (announce) {
                 SmartTrades.FEEDBACK.error(player, denial);
             }
             return false;
@@ -132,29 +136,31 @@ public final class TradeRerollService {
         final Optional<TradeFilter> protectedBy =
                 PlayerTradeFilters.shared().protectedBy(player, offers);
         if (protectedBy.isPresent()) {
-            if (announceDenial) {
+            if (announce) {
+                final TradeFilter filter = protectedBy.get();
                 SmartTrades.FEEDBACK.error(
                         player,
                         Component.translatableWithFallback(
                                 "smarttrades.reroll.protected",
-                                "Reroll blocked: this villager offers your protected trade: %s.",
-                                protectedBy.get().description(player.registryAccess())));
-                final String command =
-                        "/smarttrades filter remove " + protectedBy.get().commandArguments();
-                player.sendSystemMessage(
-                        Component.translatableWithFallback(
-                                        "smarttrades.reroll.anyway",
-                                        "To reroll anyway, %s.",
-                                        clickable(
-                                                Component.translatableWithFallback(
-                                                        "smarttrades.reroll.unprotect",
-                                                        "[remove this protection]"),
-                                                new ClickEvent.RunCommand(command)))
-                                .withStyle(ChatFormatting.RED));
+                                "Not rerolled: %s is on your keep list.",
+                                filter.shortName(player.registryAccess())));
+                SmartTrades.FEEDBACK
+                        .withoutPrefix()
+                        .rows(
+                                player,
+                                AnswerRows.create()
+                                        .links(
+                                                List.of(
+                                                        AnswerRows.Link.run(
+                                                                "Take it off the list",
+                                                                "/smarttrades filter remove "
+                                                                        + filter.commandArguments(),
+                                                                "The next reroll may replace this trade"))));
             }
             return false;
         }
 
+        final List<MerchantOffer> before = List.copyOf(offers);
         ((IVillagerTradeReroller) villager).smarttrades$rerollTrades(player.level());
         if (player.containerMenu instanceof MerchantMenu menu
                 && villager.getTradingPlayer() == player) {
@@ -168,6 +174,11 @@ public final class TradeRerollService {
                     villager.canRestock());
             menu.broadcastChanges();
         }
+        if (announce) {
+            SmartTrades.FEEDBACK.rows(
+                    player,
+                    RerollAnswer.of(player.registryAccess(), before, villager.getOffers()));
+        }
         return true;
     }
 
@@ -177,28 +188,19 @@ public final class TradeRerollService {
         if (defaults.isEmpty() || !filters.introduce(player.getUUID())) {
             return;
         }
-        SmartTrades.FEEDBACK.neutral(
+        SmartTrades.FEEDBACK.rows(
                 player,
-                Component.translatableWithFallback(
-                        "smarttrades.intro",
-                        "Here are the enchantments that stop accidental rerolls when a villager offers them on a book at the highest level:"));
-        player.sendSystemMessage(
-                Component.empty()
-                        .append(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
-                        .withStyle(ChatFormatting.YELLOW));
-        final String command = "/smarttrades filter";
-        player.sendSystemMessage(
-                Component.translatableWithFallback(
-                                "smarttrades.intro.change",
-                                "Change your list with %s.",
-                                clickable(
-                                        Component.literal(command),
-                                        new ClickEvent.SuggestCommand(command + " ")))
-                        .withStyle(ChatFormatting.YELLOW));
-    }
-
-    private static Component clickable(final MutableComponent label, final ClickEvent click) {
-        return label.withStyle(style -> style.withUnderlined(true).withClickEvent(click));
+                AnswerRows.create()
+                        .heading(
+                                Component.translatableWithFallback(
+                                        "smarttrades.intro",
+                                        "Your keep list. A book with one of these at its highest level stops a reroll:"))
+                        .text(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
+                        .row(
+                                AnswerRows.Cell.link(
+                                        Component.translatableWithFallback(
+                                                "smarttrades.intro.change", "Change it"),
+                                        "/smarttrades filter ")));
     }
 
     private static Component eligibilityFailure(
@@ -206,27 +208,27 @@ public final class TradeRerollService {
         if (villager.getTradingPlayer() != null && villager.getTradingPlayer() != player) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.busy",
-                    "This villager is currently trading with another player.");
+                    "Not rerolled: this villager is trading with someone else.");
         }
         if (villager.isBaby()) {
             return Component.translatableWithFallback(
-                    "smarttrades.reroll.baby", "Baby villagers do not have trades to reroll.");
+                    "smarttrades.reroll.baby", "Not rerolled: baby villagers have no trades.");
         }
         final VillagerData data = villager.getVillagerData();
         if (data.level() != VillagerData.MIN_VILLAGER_LEVEL || villager.getVillagerXp() != 0) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.experienced",
-                    "Only novice villagers with no trade experience can be rerolled.");
+                    "Not rerolled: this villager already has trading experience.");
         }
         if (data.profession().value().getTrades(data.level()) == null) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.no_profession",
-                    "This villager needs a trading profession before its trades can be rerolled.");
+                    "Not rerolled: this villager has no job with trades.");
         }
         if (villager.getOffers().stream().anyMatch(offer -> offer.getUses() > 0)) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.used",
-                    "This villager is locked because one of its trades has already been used.");
+                    "Not rerolled: one of its trades has already been used.");
         }
         return null;
     }

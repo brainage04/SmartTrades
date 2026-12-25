@@ -35,7 +35,10 @@ class SmartTradesConfigManagerTest {
         assertTrue(config.maxEnchantedItemTrades());
         final JsonObject document = this.written();
         for (final EnumSmartTradesSetting setting : EnumSmartTradesSetting.values()) {
-            assertTrue(document.get(setting.key()).getAsBoolean(), setting.key());
+            assertEquals(
+                    setting != EnumSmartTradesSetting.RAISE_ENCHANTED_ITEM_PRICES,
+                    document.get(setting.key()).getAsBoolean(),
+                    setting.key());
         }
         assertEquals(15, document.getAsJsonArray("default_protected_enchantments").size());
         assertEquals(EnumSmartTradesSetting.values().length + 1, document.size());
