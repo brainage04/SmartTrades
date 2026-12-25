@@ -6,6 +6,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestPlayerActions;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestTyping;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
@@ -293,6 +294,8 @@ public final class SmartTradesShowcase {
                 id,
                 "Your first reroll",
                 "Chat shows your keep list, and a click changes it");
+        ClientGameTestStages.allowInstantText(
+                context, "/smarttrades filter", "a click on the chat puts it there");
         reroll(context);
         ClientGameTestCommands.awaitChat(context, "Your keep list.", "Mending", CHANGED);
         openChat(context);
@@ -306,18 +309,11 @@ public final class SmartTradesShowcase {
                                         && command.equals("/smarttrades filter ")),
                 InputConstants.MOUSE_BUTTON_LEFT);
         // No novice sells a clock, so this entry stops no reroll of the film.
-        type(context, "add minecraft:clock");
+        ClientGameTestTyping.type(context, "add minecraft:clock");
         ClientGameTestStages.hold(context, COMMAND_TICKS);
         context.getInput().pressKey(InputConstants.KEY_RETURN);
         ClientGameTestCommands.awaitChat(context, "Clock is now on your keep list.");
         endStage(context, id);
-    }
-
-    private static void type(final ClientGameTestContext context, final String text) {
-        for (final char character : text.toCharArray()) {
-            context.getInput().typeChars(String.valueOf(character));
-            context.waitTick();
-        }
     }
 
     /** The same smith and the same roll as in the scene before, now with the price for it. */
