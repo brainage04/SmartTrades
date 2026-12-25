@@ -68,6 +68,7 @@ public final class SmartTradesShowcase {
                     + SmartTrades.CONTROL_BUTTON_HEIGHT / 2;
 
     private static final int READ_TICKS = 25;
+    private static final int LIST_STEP_TICKS = 18;
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
@@ -274,6 +275,9 @@ public final class SmartTradesShowcase {
         closeTrades(context);
         ClientGameTestCommands.awaitChat(context, "Here are the enchantments");
         ClientGameTestCommands.awaitChat(context, "Mending");
+        // The list takes a while to read, and a film may not stand still for that long.
+        context.getInput().holdKeyFor(options -> options.keyLeft, LIST_STEP_TICKS);
+        context.getInput().holdKeyFor(options -> options.keyRight, LIST_STEP_TICKS);
         endStage(context, id);
     }
 
@@ -287,7 +291,6 @@ public final class SmartTradesShowcase {
         startStage(context, id, "Right-click", "The librarian opens its trades as usual");
         openTrades(context);
         ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
-        ClientGameTestStages.hold(context, READ_TICKS);
         endStage(context, id);
         closeTrades(context);
     }
