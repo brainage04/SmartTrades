@@ -70,7 +70,9 @@ final class SmartTradesConfigCommand {
                 config.defaultProtectedEnchantments().stream().map(Identifier::parse).toList();
         rows.heading(
                         Component.translatableWithFallback(
-                                "smarttrades.config.default_keep_list", "Default Keep List:"))
+                                        "config.smarttrades.default_protected_enchantments",
+                                        "Default Keep List")
+                                .append(":"))
                 .names(TradeFilter.enchantmentNames(source.registryAccess(), kept));
         feedback.rows(source, rows);
         return settings.length + 1;
