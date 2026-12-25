@@ -1288,6 +1288,13 @@ public final class SmartTradesGameTests {
                 "A sneak-click with an emerald started trading: " + answer);
     }
 
+    /** Without what the game tells every player, such as who joins another test. */
+    private static long answers(final GameTestPlayer fixture) {
+        return fixture.messageTexts().stream()
+                .filter(text -> text.startsWith("[SmartTrades] "))
+                .count();
+    }
+
     /** Sends the packet of a right-click, so that each loader's own event answers it. */
     private static void interact(
             final GameTestPlayer fixture,
@@ -1320,16 +1327,14 @@ public final class SmartTradesGameTests {
         final int released = 1 + clicks * repeat;
         helper.runAtTickTime(
                 released,
-                () ->
-                        helper.assertValueEqual(
-                                fixture.messages().size(), 1, "answers to one held key"));
+                () -> helper.assertValueEqual(answers(fixture), 1L, "answers to one held key"));
         helper.runAtTickTime(
                 released + TradeRerollService.REROLL_COOLDOWN_TICKS,
                 () -> {
                     try (fixture) {
                         interact(fixture, nitwit, InteractionHand.MAIN_HAND, true);
                         helper.assertValueEqual(
-                                fixture.messages().size(), 2, "answers after another click");
+                                answers(fixture), 2L, "answers after another click");
                     }
                     helper.succeed();
                 });
@@ -1376,7 +1381,7 @@ public final class SmartTradesGameTests {
                         "10 Flint 1 emerald + 10 Gravel");
         final List<MerchantOffer> trades = List.of(buys, sellsBook, sellsSword, swaps);
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
-            final ServerPlayer player = fixture.player();
+            final ServerPlayer player = fixture.moveTo(helper, new BlockPos(1, 1, 2)).player();
             PlayerTradeFilters.shared().clear(player);
             for (int count = 0; count <= trades.size(); count++) {
                 final Villager villager =
