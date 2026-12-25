@@ -29,6 +29,7 @@ import net.minecraft.world.item.trading.MerchantOffers;
  */
 final class RerollAnswer {
     private static final String ARROW = "\u2192 ";
+    private static final String FOR = "for ";
 
     /** The chat's default width in pixels (ChatComponent.java:416-420). */
     private static final int CHAT_WIDTH = 320;
@@ -52,23 +53,14 @@ final class RerollAnswer {
             final Component name =
                     Component.translatableWithFallback(
                             "smarttrades.reroll.trade", "Trade %s/%s", index + 1, trades);
-            final List<Component> parts;
+            final List<List<Component>> parts;
             if (index >= before.size()) {
                 parts =
                         List.of(
-                                white(
-                                        Component.translatableWithFallback(
-                                                "smarttrades.reroll.new",
-                                                "New trade! %s",
-                                                this.trade(after.get(index)))));
+                                this.trade(
+                                        after.get(index), "New trade! ", "", ChatFormatting.WHITE));
             } else if (index >= after.size()) {
-                parts =
-                        List.of(
-                                grey(
-                                        Component.translatableWithFallback(
-                                                "smarttrades.reroll.gone",
-                                                "%s (gone)",
-                                                this.trade(before.get(index)))));
+                parts = List.of(this.trade(before.get(index), "", " (gone)", ChatFormatting.GRAY));
             } else {
                 parts = this.change(before.get(index), after.get(index));
             }
@@ -78,52 +70,63 @@ final class RerollAnswer {
         return rows;
     }
 
-    /** The parts of a line, before each of which it may break. */
-    private List<Component> change(final MerchantOffer before, final MerchantOffer after) {
+    /** The parts of a line, which breaks between two of them first, and else within one. */
+    private List<List<Component>> change(final MerchantOffer before, final MerchantOffer after) {
         final boolean sameItem = ItemStack.matches(before.getResult(), after.getResult());
         final boolean samePrice =
                 ItemStack.matches(before.getCostA(), after.getCostA())
                         && ItemStack.matches(extraCost(before), extraCost(after));
         if (sameItem && samePrice) {
-            return List.of(
-                    grey(
-                            Component.translatableWithFallback(
-                                    "smarttrades.reroll.unchanged",
-                                    "%s (unchanged)",
-                                    this.trade(after))));
+            return List.of(this.trade(after, "", " (unchanged)", ChatFormatting.GRAY));
         }
         final boolean sameKindOfPrice =
                 ItemStack.isSameItemSameComponents(before.getCostA(), after.getCostA())
                         && ItemStack.matches(extraCost(before), extraCost(after));
         if (!sameItem && !sameKindOfPrice) {
-            return List.of(grey(this.trade(before)), arrow().append(white(this.trade(after))));
+            final List<Component> now = this.trade(after, "", "", ChatFormatting.WHITE);
+            return List.of(
+                    this.trade(before, "", "", ChatFormatting.GRAY),
+                    List.of(arrow().append(now.getFirst()), now.getLast()));
         }
-        final List<Component> parts = new ArrayList<>();
+        final List<List<Component>> parts = new ArrayList<>();
+        final Component item = in(ChatFormatting.WHITE, this.item(after.getResult()));
         if (sameItem) {
-            parts.add(white(this.item(after.getResult())));
+            parts.add(List.of(item));
         } else {
-            parts.add(grey(this.changedItem(before.getResult(), after.getResult())));
-            parts.add(arrow().append(white(this.item(after.getResult()))));
-        }
-        final MutableComponent price =
-                white(Component.translatableWithFallback("smarttrades.reroll.for", "for "));
-        if (samePrice) {
-            parts.add(price.append(price(after)));
-        } else if (sameKindOfPrice) {
             parts.add(
-                    price.append(grey(Component.literal(before.getCostA().getCount() + " ")))
-                            .append(arrow())
-                            .append(price(after)));
+                    List.of(
+                            in(
+                                    ChatFormatting.GRAY,
+                                    this.changedItem(before.getResult(), after.getResult()))));
+            parts.add(List.of(arrow().append(item)));
+        }
+        final MutableComponent price = in(ChatFormatting.WHITE, Component.literal(FOR));
+        final Component now = in(ChatFormatting.WHITE, price(after));
+        if (samePrice) {
+            parts.add(List.of(price.append(now)));
+        } else if (sameKindOfPrice) {
+            final Component old = Component.literal(before.getCostA().getCount() + " ");
+            parts.add(
+                    List.of(
+                            price.append(in(ChatFormatting.GRAY, old))
+                                    .append(arrow())
+                                    .append(now)));
         } else {
-            parts.add(price.append(grey(price(before))));
-            parts.add(arrow().append(white(price(after))));
+            parts.add(List.of(price.append(in(ChatFormatting.GRAY, price(before)))));
+            parts.add(List.of(arrow().append(now)));
         }
         return parts;
     }
 
-    private Component trade(final MerchantOffer offer) {
-        return Component.translatableWithFallback(
-                "smarttrades.trade.for", "%s for %s", this.item(offer.getResult()), price(offer));
+    /** A whole trade: the item, and what it costs. */
+    private List<Component> trade(
+            final MerchantOffer offer,
+            final String start,
+            final String end,
+            final ChatFormatting colour) {
+        return List.of(
+                in(colour, Component.literal(start).append(this.item(offer.getResult()))),
+                in(colour, Component.literal(FOR).append(price(offer)).append(end)));
     }
 
     private static MutableComponent price(final MerchantOffer offer) {
@@ -234,33 +237,38 @@ final class RerollAnswer {
                 "Put it on your keep list, so that a reroll stops at it");
     }
 
-    private static MutableComponent grey(final Component text) {
-        return Component.empty().append(text).withStyle(ChatFormatting.GRAY);
-    }
-
-    private static MutableComponent white(final Component text) {
-        return Component.empty().append(text).withStyle(ChatFormatting.WHITE);
+    private static MutableComponent in(final ChatFormatting colour, final Component text) {
+        return Component.empty().append(text).withStyle(colour);
     }
 
     private static MutableComponent arrow() {
-        return Component.empty().append(grey(Component.literal(ARROW)));
+        return Component.empty().append(in(ChatFormatting.GRAY, Component.literal(ARROW)));
     }
 
     /** The game starts a line that it wraps with a space, so a long one is broken here. */
-    private static Component inLines(final Component name, final List<Component> parts) {
+    private static Component inLines(final Component name, final List<List<Component>> parts) {
         final MutableComponent text = Component.empty();
-        int width = width(name.getString() + ": ");
+        int width = width(name.getString() + ":");
         for (int index = 0; index < parts.size(); index++) {
-            final int added = width(" " + parts.get(index).getString());
-            if (index > 0) {
-                final boolean fits = width + added <= CHAT_WIDTH;
-                text.append(fits ? " " : "\n");
-                width = fits ? width : 0;
+            final List<Component> part = parts.get(index);
+            int needed = part.stream().mapToInt(RerollAnswer::widthWithSpace).sum();
+            for (final Component piece : part) {
+                if (index > 0 || piece != part.getFirst()) {
+                    final boolean fits = width + needed <= CHAT_WIDTH;
+                    text.append(fits ? " " : "\n");
+                    width = fits ? width : 0;
+                }
+                text.append(piece);
+                width += widthWithSpace(piece);
+                // Within a part, only the next piece has to fit.
+                needed = widthWithSpace(part.getLast());
             }
-            text.append(parts.get(index));
-            width += added;
         }
         return text;
+    }
+
+    private static int widthWithSpace(final Component text) {
+        return width(" " + text.getString());
     }
 
     /** At least the width in the game's own font, whose letters take up to 6 pixels. */
