@@ -31,6 +31,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -41,12 +42,14 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -64,9 +67,11 @@ import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.functions.EnchantRandomlyFunction;
+import net.minecraft.world.level.storage.loot.functions.EnchantWithLevelsFunction;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import net.minecraft.world.phys.Vec3;
 
 public final class SmartTradesGameTests {
@@ -746,11 +751,6 @@ public final class SmartTradesGameTests {
                             .consumesAction(),
                     "Standing interactions must pass through");
             player.setShiftKeyDown(true);
-            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.BOOK));
-            helper.assertTrue(
-                    !TradeRerollService.interact(player, villager, InteractionHand.OFF_HAND)
-                            .consumesAction(),
-                    "Non-emerald interactions must pass through");
             helper.assertTrue(
                     TradeRerollService.interact(player, villager, InteractionHand.MAIN_HAND)
                             .consumesAction(),
@@ -1166,58 +1166,372 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
-    public static void sneakClickOnUnrerollableVillagerOpensTrading(final GameTestHelper helper) {
+    public static void sneakClickWithAnEmeraldNeverOpensTrading(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
-        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
-            final ServerPlayer player = fixture.moveTo(helper, new BlockPos(1, 1, 2)).player();
-            player.setShiftKeyDown(true);
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper);
+                GameTestPlayer otherFixture = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player =
+                    fixture.moveTo(helper, new BlockPos(1, 1, 2)).markLoaded().player();
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD));
+            PlayerTradeFilters.shared().clear(player);
+            final Villager villager =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            villager.setOffers(paperOffer());
 
+            assertSneakClickSays(helper, fixture, villager, "New trades:");
+            assertSneakClickSays(helper, fixture, villager, "");
+
+            // Each villager from here on is another one, so no refusal hides the next.
             final Villager experienced =
                     createVillager(helper, level, VillagerProfession.LIBRARIAN, 2, 2, 1, 2);
             experienced.setOffers(paperOffer());
-            fixture.clearMessages();
-            helper.assertTrue(
-                    TradeRerollService.interact(player, experienced, InteractionHand.MAIN_HAND)
-                            .consumesAction(),
-                    "The sneak-click on an experienced villager must be handled");
-            helper.assertTrue(offersPaper(experienced), "A refused gesture must keep the offers");
-            helper.assertTrue(
-                    toldWith(fixture, "smarttrades.reroll.experienced"),
-                    "A gesture that opens trading must still say why it did not reroll");
-            helper.assertTrue(
-                    experienced.getTradingPlayer() == player,
-                    "The sneak-click must open normal trading on a villager it cannot reroll");
-            helper.assertTrue(
-                    player.containerMenu instanceof MerchantMenu,
-                    "Normal trading must show the merchant menu");
-            player.closeContainer();
+            final Villager used =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            used.setOffers(paperOffer());
+            used.getOffers().getFirst().increaseUses();
+            final Villager baby =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            baby.setBaby(true);
+            final Villager nitwit =
+                    createVillager(helper, level, VillagerProfession.NITWIT, 1, 2, 1, 2);
+            final Villager unemployed =
+                    createVillager(helper, level, VillagerProfession.NONE, 1, 2, 1, 2);
+            final Villager busy =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            busy.setTradingPlayer(otherFixture.player());
+            final Villager kept =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            final Holder<Enchantment> mending =
+                    level.registryAccess()
+                            .lookupOrThrow(Registries.ENCHANTMENT)
+                            .getOrThrow(Enchantments.MENDING);
+            kept.setOffers(bookOffer(mending, 1));
+            final Villager keptItem =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            keptItem.setOffers(paperOffer());
 
-            final Villager filteredOffers =
-                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 3, 1, 2);
-            filteredOffers.setOffers(paperOffer());
             final PlayerTradeFilters filters = PlayerTradeFilters.shared();
-            try {
-                filters.add(player, TradeFilter.fromStack(new ItemStack(Items.PAPER)));
-                fixture.clearMessages();
+            try (GameTestPlayer fresh = GameTestPlayer.mock(helper)) {
+                final ServerPlayer clicker =
+                        fresh.moveTo(helper, new BlockPos(1, 1, 2)).markLoaded().player();
+                clicker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD));
+                clicker.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.BOOK));
+                filters.introduce(clicker.getUUID());
+                filters.add(clicker, TradeFilter.fromStack(new ItemStack(Items.PAPER)));
+                assertSneakClickSays(
+                        helper,
+                        fresh,
+                        experienced,
+                        "Not rerolled: this villager already has trading experience.");
+                assertSneakClickSays(
+                        helper,
+                        fresh,
+                        used,
+                        "Not rerolled: one of its trades has already been used.");
+                assertSneakClickSays(
+                        helper, fresh, baby, "Not rerolled: baby villagers have no trades.");
+                for (final Villager jobless : List.of(nitwit, unemployed)) {
+                    assertSneakClickSays(
+                            helper,
+                            fresh,
+                            jobless,
+                            "Not rerolled: this villager has no job with trades.");
+                }
+                assertSneakClickSays(
+                        helper,
+                        fresh,
+                        busy,
+                        "Not rerolled: this villager is trading with someone else.");
                 helper.assertTrue(
-                        TradeRerollService.interact(
-                                        player, filteredOffers, InteractionHand.MAIN_HAND)
-                                .consumesAction(),
-                        "The sneak-click on a villager with a protected offer must be handled");
+                        busy.getTradingPlayer() == otherFixture.player(),
+                        "The other player must keep the villager");
+                final String link = "\n[Take it off the list]";
+                assertSneakClickSays(
+                        helper,
+                        fresh,
+                        kept,
+                        "Not rerolled: Mending is on your keep list." + link);
+                assertSneakClickSays(
+                        helper,
+                        fresh,
+                        keptItem,
+                        "Not rerolled: Paper is on your keep list." + link);
+                helper.assertTrue(offersPaper(keptItem), "A refused click must keep the offers");
+                assertSneakClickSays(helper, fresh, keptItem, "");
+                filters.clear(clicker);
+                clicker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                clicker.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                interact(fresh, experienced, InteractionHand.MAIN_HAND, false);
                 helper.assertTrue(
-                        offersPaper(filteredOffers), "A protected villager must keep its offers");
-                helper.assertTrue(
-                        toldWith(fixture, "smarttrades.reroll.protected"),
-                        "A protected villager must still say why its trades cannot reroll");
-                helper.assertTrue(
-                        filteredOffers.getTradingPlayer() == player,
-                        "A villager whose offers are protected must open normal trading");
-            } finally {
-                filters.clear(player);
+                        clicker.containerMenu instanceof MerchantMenu,
+                        "A plain right-click must still open the trades");
+                clicker.closeContainer();
             }
         }
         helper.succeed();
+    }
+
+    /** Clicks with both hands, as a client does whose main hand did nothing. */
+    private static void assertSneakClickSays(
+            final GameTestHelper helper,
+            final GameTestPlayer fixture,
+            final Villager villager,
+            final String answer) {
+        fixture.clearMessages();
+        interact(fixture, villager, InteractionHand.MAIN_HAND, true);
+        interact(fixture, villager, InteractionHand.OFF_HAND, true);
+        final String said = String.join("\n", fixture.messageTexts());
+        helper.assertTrue(
+                answer.isEmpty()
+                        ? said.isEmpty()
+                        : answer.equals("New trades:")
+                                ? said.startsWith("[SmartTrades] " + answer)
+                                : said.equals("[SmartTrades] " + answer),
+                "Expected the answer '" + answer + "', got: " + said);
+        helper.assertValueEqual(
+                CommandAnswers.unsharedLines(fixture.messages()), List.of(), "lines in odd colours");
+        helper.assertFalse(
+                fixture.player().containerMenu instanceof MerchantMenu,
+                "A sneak-click with an emerald opened the trades: " + answer);
+        helper.assertFalse(
+                villager.getTradingPlayer() == fixture.player(),
+                "A sneak-click with an emerald started trading: " + answer);
+    }
+
+    /** Sends the packet of a right-click, so that each loader's own event answers it. */
+    private static void interact(
+            final GameTestPlayer fixture,
+            final Villager villager,
+            final InteractionHand hand,
+            final boolean sneaking) {
+        fixture.player()
+                .connection
+                .handleInteract(
+                        new ServerboundInteractPacket(villager.getId(), hand, Vec3.ZERO, sneaking));
+    }
+
+    @ServerGameTest(maxTicks = 60)
+    public static void aHeldKeyHearsARefusalOnce(final GameTestHelper helper) {
+        final GameTestPlayer fixture = GameTestPlayer.mock(helper);
+        final ServerPlayer player =
+                fixture.moveTo(helper, new BlockPos(1, 1, 2)).markLoaded().player();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD));
+        final Villager nitwit =
+                createVillager(helper, helper.getLevel(), VillagerProfession.NITWIT, 1, 2, 1, 2);
+        fixture.clearMessages();
+        // The game repeats a held right-click every 4 ticks.
+        final int repeat = 4;
+        final int clicks = 5;
+        for (int click = 0; click < clicks; click++) {
+            helper.runAtTickTime(
+                    1 + click * repeat,
+                    () -> interact(fixture, nitwit, InteractionHand.MAIN_HAND, true));
+        }
+        final int released = 1 + clicks * repeat;
+        helper.runAtTickTime(
+                released,
+                () ->
+                        helper.assertValueEqual(
+                                fixture.messages().size(), 1, "answers to one held key"));
+        helper.runAtTickTime(
+                released + TradeRerollService.REROLL_COOLDOWN_TICKS,
+                () -> {
+                    try (fixture) {
+                        interact(fixture, nitwit, InteractionHand.MAIN_HAND, true);
+                        helper.assertValueEqual(
+                                fixture.messages().size(), 2, "answers after another click");
+                    }
+                    helper.succeed();
+                });
+    }
+
+    @ServerGameTest(maxTicks = 40)
+    public static void aRerollSaysWhatEachTradeWasAndIs(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        final Holder<Enchantment> thorns = enchantments.getOrThrow(Enchantments.THORNS);
+        final ItemStack sword =
+                enchantedStack(
+                        new ItemStack(Items.IRON_SWORD),
+                        DataComponents.ENCHANTMENTS,
+                        enchantments.getOrThrow(Enchantments.UNBREAKING),
+                        3);
+        sword.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), 5);
+        final MerchantOffer buys =
+                new MerchantOffer(
+                        new ItemCost(Items.PAPER, 24), new ItemStack(Items.EMERALD), 1, 1, 0);
+        final MerchantOffer sellsBook =
+                new MerchantOffer(
+                        new ItemCost(Items.EMERALD, 20),
+                        java.util.Optional.of(new ItemCost(Items.BOOK)),
+                        bookOffer(thorns, 3).getFirst().getResult(),
+                        1,
+                        1,
+                        0);
+        final MerchantOffer sellsSword =
+                new MerchantOffer(new ItemCost(Items.EMERALD, 47), sword, 1, 1, 0);
+        final MerchantOffer swaps =
+                new MerchantOffer(
+                        new ItemCost(Items.EMERALD),
+                        java.util.Optional.of(new ItemCost(Items.GRAVEL, 10)),
+                        new ItemStack(Items.FLINT, 10),
+                        1,
+                        1,
+                        0);
+        final List<String> texts =
+                List.of(
+                        "1 emerald for 24 Paper",
+                        "Thorns III book 20 emeralds",
+                        "Sharpness V +1 Iron Sword 47 emeralds",
+                        "10 Flint 1 emerald + 10 Gravel");
+        final List<MerchantOffer> trades = List.of(buys, sellsBook, sellsSword, swaps);
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player = fixture.player();
+            PlayerTradeFilters.shared().clear(player);
+            for (int count = 0; count <= trades.size(); count++) {
+                final Villager villager =
+                        createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+                final MerchantOffers offers = new MerchantOffers();
+                offers.addAll(trades.subList(0, count));
+                villager.setOffers(offers);
+                fixture.clearMessages();
+                helper.assertTrue(
+                        TradeRerollService.reroll(player, villager, true), "It must reroll");
+                final List<String> lines = fixture.messageTexts();
+                final int now = villager.getOffers().size();
+                helper.assertValueEqual(
+                        lines.getFirst(), "[SmartTrades] New trades:", "the first line");
+                helper.assertValueEqual(
+                        lines.size(), 1 + Math.max(count, now), "one line for each trade");
+                for (int trade = 0; trade < lines.size() - 1; trade++) {
+                    final String[] sides = lines.get(trade + 1).split(" \u2192 ", -1);
+                    helper.assertValueEqual(sides.length, 2, "the sides of " + lines);
+                    helper.assertValueEqual(
+                            sides[0],
+                            trade < count ? texts.get(trade) : "nothing",
+                            "what the trade was");
+                    helper.assertTrue(
+                            trade < now
+                                    ? sides[1].contains("emerald")
+                                    : sides[1].equals("nothing"),
+                            "What the trade is now must have its price: " + lines);
+                }
+                helper.assertValueEqual(
+                        CommandAnswers.unsharedLines(fixture.messages()),
+                        List.of(),
+                        "lines in odd colours");
+                helper.assertValueEqual(fixture.clicks(), 0, "clicks without a command");
+                villager.discard();
+            }
+
+            final Villager villager =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
+            villager.setTradingPlayer(player);
+            fixture.clearMessages();
+            helper.assertTrue(command(player, "reroll") == 1, "The button's command must reroll");
+            helper.assertTrue(
+                    fixture.messageTexts().size() > 1
+                            && fixture.messageTexts().getFirst().endsWith("New trades:"),
+                    "The button must give the same answer: " + fixture.messageTexts());
+        }
+        helper.succeed();
+    }
+
+    @ServerGameTest(maxTicks = 40)
+    public static void raisedItemsCanCostTheirEnchantingLevel(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        final Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
+        final Holder<Enchantment> silkTouch = enchantments.getOrThrow(Enchantments.SILK_TOUCH);
+        final int needed = sharpness.value().getMinCost(sharpness.value().getMaxLevel());
+        final int rolled = 10;
+        final Villager smith =
+                createVillager(helper, level, VillagerProfession.WEAPONSMITH, 1, 2, 1, 2);
+        final var trader = helper.spawn(EntityTypes.WANDERING_TRADER, 1, 1, 1);
+        final CommandSourceStack operator = level.getServer().createCommandSourceStack();
+        final SmartTradesConfig config = SmartTradesConfigManager.config();
+        final boolean oldItems = config.maxEnchantedItemTrades();
+        try {
+            helper.assertValueEqual(
+                    itemCost(level, smith, Items.DIAMOND_SWORD, sharpness, rolled),
+                    rolled,
+                    "the price with the setting off, as it is from the start");
+            configCommand(helper, operator, "config raise_enchanted_item_prices enable");
+            helper.assertValueEqual(
+                    itemCost(level, smith, Items.DIAMOND_SWORD, sharpness, rolled),
+                    needed,
+                    "the price of a raised enchantment");
+            helper.assertValueEqual(
+                    itemCost(level, smith, Items.DIAMOND_PICKAXE, silkTouch, 19),
+                    19,
+                    "the price of an enchantment that was at its maximum already");
+            helper.assertValueEqual(
+                    itemCost(level, trader, Items.DIAMOND_SWORD, sharpness, rolled),
+                    rolled,
+                    "a wandering trader's price, whose items are not raised");
+            config.setMaxEnchantedItemTrades(false);
+            helper.assertValueEqual(
+                    itemCost(level, smith, Items.DIAMOND_SWORD, sharpness, rolled),
+                    rolled,
+                    "the price of an item that is not raised");
+            config.setMaxEnchantedItemTrades(true);
+
+            int swords = 0;
+            final int swordPrice = 8;
+            for (int i = 0; i < 80; i++) {
+                final Villager master =
+                        createVillager(helper, level, VillagerProfession.WEAPONSMITH, 5, 2, 1, 2);
+                for (final MerchantOffer offer : master.getOffers()) {
+                    helper.assertTrue(
+                            offer.getCostA().getCount() <= 64, "A trade must cost at most a stack");
+                    if (offer.getResult().is(Items.DIAMOND_SWORD)
+                            && enchantmentLevel(offer, DataComponents.ENCHANTMENTS, sharpness)
+                                    > 0) {
+                        swords++;
+                        helper.assertValueEqual(
+                                offer.getCostA().getCount(),
+                                swordPrice + needed,
+                                "the emeralds for a Sharpness V diamond sword");
+                    }
+                }
+                master.discard();
+            }
+            helper.assertTrue(swords > 0, "No weaponsmith sold a sword with Sharpness");
+        } finally {
+            configCommand(helper, operator, "config raise_enchanted_item_prices disable");
+            SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
+            SmartTradesConfigManager.save();
+        }
+        helper.succeed();
+    }
+
+    /** The emeralds that one enchantment adds to an item that vanilla enchants for a trade. */
+    private static int itemCost(
+            final ServerLevel level,
+            final Entity merchant,
+            final Item item,
+            final Holder<Enchantment> enchantment,
+            final int enchantingLevel) {
+        final LootContext context =
+                new LootContext.Builder(
+                                new LootParams.Builder(level)
+                                        .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                                        .withParameter(LootContextParams.THIS_ENTITY, merchant)
+                                        .withParameter(
+                                                LootContextParams.ADDITIONAL_COST_COMPONENT_ALLOWED,
+                                                Unit.INSTANCE)
+                                        .create(LootContextParamSets.VILLAGER_TRADE))
+                        .create(java.util.Optional.empty());
+        final ItemStack stack =
+                new EnchantWithLevelsFunction.Builder(ContextIntProviders.exactly(enchantingLevel))
+                        .withOptions(HolderSet.direct(enchantment))
+                        .includeAdditionalCostComponent()
+                        .build()
+                        .apply(new ItemStack(item), context);
+        if (stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()) {
+            throw new AssertionError("Vanilla must enchant the " + item);
+        }
+        return stack.getOrDefault(DataComponents.ADDITIONAL_TRADE_COST, 0);
     }
 
     @ServerGameTest(maxTicks = 40)
@@ -1274,8 +1588,8 @@ public final class SmartTradesGameTests {
                             "filter list",
                             PlayerTradeFilters.shared().defaults(fixture.player()).size() + 1);
             helper.assertTrue(
-                    list.contains("Protected on books at their highest level: ")
-                            && list.contains("Protected villager trades (1):")
+                    list.contains("Books kept at their highest level: ")
+                            && list.contains("Trades you added (1):")
                             && list.contains("- Paper"),
                     "The list must hold the defaults and the player's own trades: " + list);
             PlayerTradeFilters.shared().clear(fixture.player());
@@ -1568,15 +1882,13 @@ public final class SmartTradesGameTests {
                 .anyMatch(
                         message ->
                                 message.getString().startsWith("[SmartTrades] ")
-                                        && message.getSiblings().stream()
-                                                .anyMatch(
-                                                        body ->
-                                                                body.getContents()
-                                                                                instanceof
-                                                                                TranslatableContents
-                                                                                        contents
-                                                                        && contents.getKey()
-                                                                                .equals(key)));
+                                        && holds(message, key));
+    }
+
+    private static boolean holds(final Component message, final String key) {
+        return message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(key)
+                || message.getSiblings().stream().anyMatch(part -> holds(part, key));
     }
 
     private static int enchantmentLevel(
