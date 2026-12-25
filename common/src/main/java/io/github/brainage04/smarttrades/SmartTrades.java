@@ -6,6 +6,7 @@ import io.github.brainage04.brainagelib.help.ServerModHelpRegistry;
 import io.github.brainage04.brainagelib.platform.IServerPlatform;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -118,7 +119,7 @@ public final class SmartTrades {
             return rolledCost;
         }
         int cost = rolledCost;
-        for (final var entry :
+        for (final Object2IntMap.Entry<Holder<Enchantment>> entry :
                 stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)
                         .entrySet()) {
             final Enchantment enchantment = entry.getKey().value();

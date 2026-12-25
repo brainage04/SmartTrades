@@ -245,9 +245,7 @@ public final class SmartTradesCommands {
         if (!filters.isEmpty()) {
             rows.heading(
                     Component.translatableWithFallback(
-                            "smarttrades.filter.list",
-                            "Trades you added (%s):",
-                            filters.size()));
+                            "smarttrades.filter.list", "Trades you added (%s):", filters.size()));
         } else if (defaults.isEmpty()) {
             rows.text(
                     Component.translatableWithFallback(

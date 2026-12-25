@@ -575,10 +575,7 @@ public final class SmartTradesShowcase {
         roll(server, seed);
         final String id = "smarttrades.button_blocked";
         startStage(
-                context,
-                id,
-                "Reroll trades button, trade on your list",
-                "The Mending book stays");
+                context, id, "Reroll trades button, trade on your list", "The Mending book stays");
         openTrades(context);
         ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
         ClientGameTestCommands.awaitChat(context, KEPT);

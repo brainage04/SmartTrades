@@ -176,8 +176,7 @@ public final class TradeRerollService {
         }
         if (announce) {
             SmartTrades.FEEDBACK.rows(
-                    player,
-                    RerollAnswer.of(player.registryAccess(), before, villager.getOffers()));
+                    player, RerollAnswer.of(player.registryAccess(), before, villager.getOffers()));
         }
         return true;
     }
@@ -207,8 +206,7 @@ public final class TradeRerollService {
             final ServerPlayer player, final Villager villager) {
         if (villager.getTradingPlayer() != null && villager.getTradingPlayer() != player) {
             return Component.translatableWithFallback(
-                    "smarttrades.reroll.busy",
-                    "Not rerolled: someone else is trading here.");
+                    "smarttrades.reroll.busy", "Not rerolled: someone else is trading here.");
         }
         if (villager.isBaby()) {
             return Component.translatableWithFallback(
@@ -227,8 +225,7 @@ public final class TradeRerollService {
         }
         if (villager.getOffers().stream().anyMatch(offer -> offer.getUses() > 0)) {
             return Component.translatableWithFallback(
-                    "smarttrades.reroll.used",
-                    "Not rerolled: a trade was already used.");
+                    "smarttrades.reroll.used", "Not rerolled: a trade was already used.");
         }
         return null;
     }

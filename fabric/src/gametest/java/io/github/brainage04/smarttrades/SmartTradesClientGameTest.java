@@ -237,8 +237,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                             client ->
                                     client.player.containerMenu instanceof MerchantMenu menu
                                             && menu.getOffers().size() > 1);
-                    ClientGameTestCommands.awaitChat(
-                            context, "[SmartTrades] New trades:");
+                    ClientGameTestCommands.awaitChat(context, "[SmartTrades] New trades:");
                     server.runOnServer(
                             s -> {
                                 if (SmartTradesShowcase.villager(s).getOffers().size() <= 1) {

@@ -56,8 +56,7 @@ final class RerollAnswer {
     }
 
     /** One side of a line. With {@code previous}, only what differs from it is named. */
-    Component trade(
-            final @Nullable MerchantOffer offer, final @Nullable MerchantOffer previous) {
+    Component trade(final @Nullable MerchantOffer offer, final @Nullable MerchantOffer previous) {
         if (offer == null) {
             return Component.translatableWithFallback("smarttrades.trade.nothing", "nothing");
         }
@@ -82,8 +81,7 @@ final class RerollAnswer {
                                 "smarttrades.trade.for", "%s for %s", item, amount(cost));
         final ItemStack extra = offer.getCostB();
         // A librarian always wants a book for an enchanted one, so that is not worth the room.
-        if (extra.isEmpty()
-                || extra.is(Items.BOOK) && offer.getResult().is(Items.ENCHANTED_BOOK)) {
+        if (extra.isEmpty() || extra.is(Items.BOOK) && offer.getResult().is(Items.ENCHANTED_BOOK)) {
             return trade;
         }
         return trade.append(" + ").append(amount(extra));

@@ -220,7 +220,8 @@ public final class PlayerTradeFilters {
                 if (id != null
                         && entry.getIntValue() >= entry.getKey().value().getMaxLevel()
                         && defaults.contains(id.toString())) {
-                    return Optional.of(new TradeFilter(TradeFilter.ENCHANTED_BOOK, Optional.of(id)));
+                    return Optional.of(
+                            new TradeFilter(TradeFilter.ENCHANTED_BOOK, Optional.of(id)));
                 }
             }
         }

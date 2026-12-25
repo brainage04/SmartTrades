@@ -1224,33 +1224,21 @@ public final class SmartTradesGameTests {
                         experienced,
                         "Not rerolled: this villager has traded before.");
                 assertSneakClickSays(
-                        helper,
-                        fresh,
-                        used,
-                        "Not rerolled: a trade was already used.");
+                        helper, fresh, used, "Not rerolled: a trade was already used.");
                 assertSneakClickSays(
                         helper, fresh, baby, "Not rerolled: baby villagers have no trades.");
                 for (final Villager jobless : List.of(nitwit, unemployed)) {
                     assertSneakClickSays(
-                            helper,
-                            fresh,
-                            jobless,
-                            "Not rerolled: this villager has no trades.");
+                            helper, fresh, jobless, "Not rerolled: this villager has no trades.");
                 }
                 assertSneakClickSays(
-                        helper,
-                        fresh,
-                        busy,
-                        "Not rerolled: someone else is trading here.");
+                        helper, fresh, busy, "Not rerolled: someone else is trading here.");
                 helper.assertTrue(
                         busy.getTradingPlayer() == otherFixture.player(),
                         "The other player must keep the villager");
                 final String link = "\n[Take it off the list]";
                 assertSneakClickSays(
-                        helper,
-                        fresh,
-                        kept,
-                        "Not rerolled: Mending is on your keep list." + link);
+                        helper, fresh, kept, "Not rerolled: Mending is on your keep list." + link);
                 assertSneakClickSays(
                         helper,
                         fresh,
@@ -1289,7 +1277,9 @@ public final class SmartTradesGameTests {
                                 : said.equals("[SmartTrades] " + answer),
                 "Expected the answer '" + answer + "', got: " + said);
         helper.assertValueEqual(
-                CommandAnswers.unsharedLines(fixture.messages()), List.of(), "lines in odd colours");
+                CommandAnswers.unsharedLines(fixture.messages()),
+                List.of(),
+                "lines in odd colours");
         helper.assertFalse(
                 fixture.player().containerMenu instanceof MerchantMenu,
                 "A sneak-click with an emerald opened the trades: " + answer);
@@ -1411,9 +1401,7 @@ public final class SmartTradesGameTests {
                             trade < count ? texts.get(trade) : "nothing",
                             "what the trade was");
                     helper.assertTrue(
-                            trade < now
-                                    ? sides[1].contains("emerald")
-                                    : sides[1].equals("nothing"),
+                            trade < now ? sides[1].contains("emerald") : sides[1].equals("nothing"),
                             "What the trade is now must have its price: " + lines);
                 }
                 helper.assertValueEqual(
