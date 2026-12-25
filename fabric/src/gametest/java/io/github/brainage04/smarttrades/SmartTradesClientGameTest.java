@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.resources.language.I18n;
@@ -26,6 +27,9 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -36,6 +40,10 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -61,7 +69,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                     return false;
                 }
             };
-    private static final String REROLL_ANYWAY = "To reroll anyway, ";
+    private static final String TAKE_OFF = "[Take it off the list]";
 
     /** The scaled width of a 1920x1080 window at GUI scale 3. */
     private static final int GUI_WIDTH = 640;
@@ -192,20 +200,15 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                 return serverState.get();
                             });
                     context.clickScreenButton("Reroll trades");
-                    ClientGameTestCommands.awaitChat(context, REROLL_ANYWAY);
-                    assertEndsBeforeTheHotbar(
-                            context,
-                            ClientGameTestCommands.chatLines(context).stream()
-                                    .filter(line -> line.startsWith(REROLL_ANYWAY))
-                                    .findFirst()
-                                    .orElseThrow());
+                    ClientGameTestCommands.awaitChat(context, TAKE_OFF);
+                    assertEndsBeforeTheHotbar(context, TAKE_OFF);
                     assertEndsBeforeTheHotbar(
                             context,
                             context.computeOnClient(
                                     _ ->
-                                            I18n.get(
-                                                    "smarttrades.intro.change",
-                                                    "/smarttrades filter")));
+                                            I18n.get("smarttrades.intro.change")
+                                                    + ": /smarttrades filter"));
+                    context.runOnClient(SmartTradesClientGameTest::checkLongRerollLine);
                     context.clickScreenButton("Toggle filter");
                     waitForServerCondition(
                             context,
@@ -235,7 +238,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                                     client.player.containerMenu instanceof MerchantMenu menu
                                             && menu.getOffers().size() > 1);
                     ClientGameTestCommands.awaitChat(
-                            context, "[SmartTrades] Villager trades rerolled.");
+                            context, "[SmartTrades] New trades:");
                     server.runOnServer(
                             s -> {
                                 if (SmartTradesShowcase.villager(s).getOffers().size() <= 1) {
@@ -276,6 +279,36 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                             "A server without the smarttrades command must not get"
                                     + " the trading-screen controls.");
                 });
+    }
+
+    /** A line for two books, with the arrow between them, fits the default chat width. */
+    private static void checkLongRerollLine(final Minecraft client) {
+        final var enchantments =
+                client.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        final RerollAnswer answer = new RerollAnswer(client.level.registryAccess());
+        final MerchantOffer old = bookFor(enchantments.getOrThrow(Enchantments.THORNS));
+        final int start =
+                client.font.width(answer.trade(old, null)) + client.font.width(" \u2192 ");
+        enchantments
+                .listElements()
+                .forEach(
+                        enchantment -> {
+                            final Component now = answer.trade(bookFor(enchantment), old);
+                            if (start + client.font.width(now) > ChatComponent.getWidth(1.0D)) {
+                                throw new AssertionError(
+                                        "Too long for one line: " + now.getString());
+                            }
+                        });
+    }
+
+    private static MerchantOffer bookFor(final Holder<Enchantment> enchantment) {
+        return new MerchantOffer(
+                new ItemCost(Items.EMERALD, Items.EMERALD.getDefaultMaxStackSize()),
+                EnchantmentHelper.createBook(
+                        new EnchantmentInstance(enchantment, enchantment.value().getMaxLevel())),
+                1,
+                1,
+                0.0F);
     }
 
     /** The lowest chat line is as high as the armour bar, which hides the end of a longer line. */

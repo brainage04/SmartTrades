@@ -1222,12 +1222,12 @@ public final class SmartTradesGameTests {
                         helper,
                         fresh,
                         experienced,
-                        "Not rerolled: this villager already has trading experience.");
+                        "Not rerolled: this villager has traded before.");
                 assertSneakClickSays(
                         helper,
                         fresh,
                         used,
-                        "Not rerolled: one of its trades has already been used.");
+                        "Not rerolled: a trade was already used.");
                 assertSneakClickSays(
                         helper, fresh, baby, "Not rerolled: baby villagers have no trades.");
                 for (final Villager jobless : List.of(nitwit, unemployed)) {
@@ -1235,13 +1235,13 @@ public final class SmartTradesGameTests {
                             helper,
                             fresh,
                             jobless,
-                            "Not rerolled: this villager has no job with trades.");
+                            "Not rerolled: this villager has no trades.");
                 }
                 assertSneakClickSays(
                         helper,
                         fresh,
                         busy,
-                        "Not rerolled: this villager is trading with someone else.");
+                        "Not rerolled: someone else is trading here.");
                 helper.assertTrue(
                         busy.getTradingPlayer() == otherFixture.player(),
                         "The other player must keep the villager");

@@ -33,7 +33,7 @@ final class RerollAnswer {
 
     private final HolderLookup.RegistryLookup<Enchantment> enchantments;
 
-    private RerollAnswer(final HolderLookup.Provider registries) {
+    RerollAnswer(final HolderLookup.Provider registries) {
         this.enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
     }
 
@@ -55,7 +55,8 @@ final class RerollAnswer {
         return rows;
     }
 
-    private Component trade(
+    /** One side of a line. With {@code previous}, only what differs from it is named. */
+    Component trade(
             final @Nullable MerchantOffer offer, final @Nullable MerchantOffer previous) {
         if (offer == null) {
             return Component.translatableWithFallback("smarttrades.trade.nothing", "nothing");

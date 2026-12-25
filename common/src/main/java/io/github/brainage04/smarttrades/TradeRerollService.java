@@ -194,7 +194,7 @@ public final class TradeRerollService {
                         .heading(
                                 Component.translatableWithFallback(
                                         "smarttrades.intro",
-                                        "Your keep list. A book with one of these at its highest level stops a reroll:"))
+                                        "Your keep list. These books stop a reroll:"))
                         .text(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
                         .row(
                                 AnswerRows.Cell.link(
@@ -208,7 +208,7 @@ public final class TradeRerollService {
         if (villager.getTradingPlayer() != null && villager.getTradingPlayer() != player) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.busy",
-                    "Not rerolled: this villager is trading with someone else.");
+                    "Not rerolled: someone else is trading here.");
         }
         if (villager.isBaby()) {
             return Component.translatableWithFallback(
@@ -218,17 +218,17 @@ public final class TradeRerollService {
         if (data.level() != VillagerData.MIN_VILLAGER_LEVEL || villager.getVillagerXp() != 0) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.experienced",
-                    "Not rerolled: this villager already has trading experience.");
+                    "Not rerolled: this villager has traded before.");
         }
         if (data.profession().value().getTrades(data.level()) == null) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.no_profession",
-                    "Not rerolled: this villager has no job with trades.");
+                    "Not rerolled: this villager has no trades.");
         }
         if (villager.getOffers().stream().anyMatch(offer -> offer.getUses() > 0)) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.used",
-                    "Not rerolled: one of its trades has already been used.");
+                    "Not rerolled: a trade was already used.");
         }
         return null;
     }
