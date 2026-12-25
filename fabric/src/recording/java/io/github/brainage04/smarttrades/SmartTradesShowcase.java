@@ -78,6 +78,7 @@ public final class SmartTradesShowcase {
     private static final int SETTINGS_TICKS = 60;
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
+    private static final int LINK_TICKS = 4;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
     private static final int IDLE_TICKS = 5;
     private static final double HORIZON = 100.0D;
@@ -163,6 +164,8 @@ public final class SmartTradesShowcase {
                                         1,
                                         offers -> level(s, offers, Enchantments.THORNS) == 1));
 
+        final long twoBooks = server.computeOnServer(SmartTradesShowcase::seedOfTwoBooks);
+
         firstTrade(context, server, thorns);
         showTrade(
                 context,
@@ -210,7 +213,7 @@ public final class SmartTradesShowcase {
                 true);
         raisedPrices(context, server, sword);
         plainClick(context, server, sharpness);
-        sneakClick(context, server, sharpness);
+        sneakClick(context, server, twoBooks);
         unprotected(context, server, thorns);
         filtered(context, server, thorns);
         protectedFromTheStart(context, server, mending);
@@ -280,7 +283,7 @@ public final class SmartTradesShowcase {
                 context,
                 id,
                 "Your first trade",
-                "Chat shows your keep list. A click on the blue text changes it");
+                "Chat shows your keep list, and a click changes it");
         ClientGameTestStages.allowHiddenChange(
                 context,
                 "config " + PlayerTradeFilters.FILE_NAME,
@@ -299,8 +302,12 @@ public final class SmartTradesShowcase {
                                 click instanceof ClickEvent.SuggestCommand(String command)
                                         && command.equals("/smarttrades filter ")),
                 InputConstants.MOUSE_BUTTON_LEFT);
+        // No novice sells a clock, so this entry stops no reroll of the film.
+        context.getInput().typeChars("add minecraft:clock");
+        ClientGameTestStages.hold(context, COMMAND_TICKS);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        ClientGameTestCommands.awaitChat(context, "Clock is now on your keep list.");
         endStage(context, id);
-        closeScreen(context);
     }
 
     /** The same smith and the same roll as in the scene before, now with the price for it. */
@@ -359,6 +366,7 @@ public final class SmartTradesShowcase {
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
             final long seed) {
+        maximumLevels(server);
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
         final ItemStack before =
@@ -371,6 +379,7 @@ public final class SmartTradesShowcase {
                 "Chat shows each trade before and after, and you keep the emerald");
         reroll(context);
         ClientGameTestCommands.awaitChat(context, CHANGED);
+        ClientGameTestStages.hold(context, LIST_TICKS);
         openTrades(context);
         ClientGameTestMouse.glideTo(context, offerResult(context, 0));
         server.runOnServer(
@@ -397,7 +406,7 @@ public final class SmartTradesShowcase {
         startStage(
                 context,
                 id,
-                "Without a filter",
+                "Thorns is not on your list",
                 "A reroll throws away this librarian's Thorns book");
         openTrades(context);
         ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
@@ -415,7 +424,7 @@ public final class SmartTradesShowcase {
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
         final String id = "smarttrades.filter";
-        startStage(context, id, "With a filter for Thorns", "The reroll stops and chat says why");
+        startStage(context, id, "With Thorns on your list", "The reroll stops and chat says why");
         typeCommand(context, "smarttrades filter add minecraft:enchanted_book minecraft:thorns");
         ClientGameTestCommands.awaitChat(context, " is now on your keep list.");
         blockedReroll(context, server, id, "Thorns");
@@ -470,7 +479,7 @@ public final class SmartTradesShowcase {
         ClientGameTestCommands.clickChatCommand(
                 context,
                 "smarttrades filter remove minecraft:enchanted_book minecraft:mending",
-                SCREEN_TICKS);
+                LINK_TICKS);
         ClientGameTestCommands.awaitChat(context, " is no longer on your keep list.");
         closeScreen(context);
         reroll(context);
@@ -602,8 +611,8 @@ public final class SmartTradesShowcase {
         ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
         ClientGameTestCommands.awaitChat(context, CHANGED);
         ClientGameTestMouse.glideTo(context, offerResult(context, 0));
-        endStage(context, id);
         closeTrades(context);
+        endStage(context, id);
     }
 
     private static void maximumLevels(final TestDedicatedServerContext server) {
@@ -683,6 +692,31 @@ public final class SmartTradesShowcase {
         server.getCommands()
                 .performPrefixedCommand(
                         server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
+    /** The first seed that gives a book off the keep list, and another book after a reroll. */
+    private static long seedOfTwoBooks(final MinecraftServer server) {
+        SmartTradesConfigManager.config().setMaxEnchantedBookTrades(true);
+        for (long seed = 0; seed < MAX_SEED; seed++) {
+            final Villager villager = villager(server.overworld(), VillagerProfession.LIBRARIAN, 1);
+            final MerchantOffers before = roll(server, villager, seed);
+            if (before.size() != 2
+                    || enchantments(before.getFirst()).isEmpty()
+                    || PlayerTradeFilters.shared()
+                            .protectedBy(player(server), before)
+                            .isPresent()) {
+                continue;
+            }
+            final MerchantOffer first = before.getFirst();
+            ((IVillagerTradeReroller) villager).smarttrades$rerollTrades(server.overworld());
+            final MerchantOffers after = villager.getOffers();
+            if (after.size() == 2
+                    && !enchantments(after.getFirst()).isEmpty()
+                    && !ItemStack.matches(first.getResult(), after.getFirst().getResult())) {
+                return seed;
+            }
+        }
+        throw new AssertionError("No seed gives two different books in a row");
     }
 
     /** The first seed whose vanilla trades match. */
