@@ -115,6 +115,7 @@ public final class SmartTradesGallery implements FabricClientGameTest {
             this.gallery.context().waitTicks(ITEM_NAME_TICKS);
             ClientGameTestCommands.clearChat(this.gallery.context());
             this.sneakClick("[SmartTrades] Not rerolled: ");
+            this.gallery.context().waitTicks(REPLY_TICKS);
             this.gallery.capture("02-filter-protects-a-trade");
             ClientGameTestCommands.runCommand(
                     this.gallery.context(), "smarttrades filter remove" + entry);
