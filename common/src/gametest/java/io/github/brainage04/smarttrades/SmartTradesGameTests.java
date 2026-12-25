@@ -1450,11 +1450,13 @@ public final class SmartTradesGameTests {
         final CommandSourceStack operator = level.getServer().createCommandSourceStack();
         final SmartTradesConfig config = SmartTradesConfigManager.config();
         final boolean oldItems = config.maxEnchantedItemTrades();
+        final boolean oldPrices = config.raiseEnchantedItemPrices();
         try {
+            config.setRaiseEnchantedItemPrices(false);
             helper.assertValueEqual(
                     itemCost(level, smith, Items.DIAMOND_SWORD, sharpness, rolled),
                     rolled,
-                    "the price with the setting off, as it is from the start");
+                    "the price with the setting off");
             configCommand(helper, operator, "config raise_enchanted_item_prices enable");
             helper.assertValueEqual(
                     itemCost(level, smith, Items.DIAMOND_SWORD, sharpness, rolled),
@@ -1497,8 +1499,8 @@ public final class SmartTradesGameTests {
             }
             helper.assertTrue(swords > 0, "No weaponsmith sold a sword with Sharpness");
         } finally {
-            configCommand(helper, operator, "config raise_enchanted_item_prices disable");
             SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
+            SmartTradesConfigManager.config().setRaiseEnchantedItemPrices(oldPrices);
             SmartTradesConfigManager.save();
         }
         helper.succeed();
