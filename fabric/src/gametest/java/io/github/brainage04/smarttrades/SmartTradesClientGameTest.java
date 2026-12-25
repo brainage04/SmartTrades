@@ -5,6 +5,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.ChatFit;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -102,20 +103,25 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                     world.getServer()
                             .computeOnServer(server -> ChatFit.answer(server, "smarttrades help"));
             context.runOnClient(_ -> ChatFit.check(help));
-            context.runOnClient(SmartTradesClientGameTest::checkWidths);
+            // Thrown here, because a trace of the client thread doesn't name this test.
+            final List<String> wrong =
+                    context.computeOnClient(SmartTradesClientGameTest::wrongWidths);
+            if (!wrong.isEmpty()) {
+                throw new AssertionError(String.join(", ", wrong));
+            }
         }
     }
 
-    private static void checkWidths(final Minecraft client) {
+    private static List<String> wrongWidths(final Minecraft client) {
+        final List<String> wrong = new ArrayList<>();
         for (char letter = ' '; letter <= '~'; letter++) {
             final String text = String.valueOf(letter);
             if (RerollAnswer.width(text) < client.font.width(text)) {
-                throw new AssertionError(
-                        "The reroll answer takes this letter for narrower: " + text);
+                wrong.add("the reroll answer takes this letter for narrower: " + text);
             }
         }
         if (RerollAnswer.width("\u2192") < client.font.width("\u2192")) {
-            throw new AssertionError("The reroll answer takes the arrow for narrower than it is");
+            wrong.add("the reroll answer takes the arrow for narrower than it is");
         }
         final int longestName =
                 client.level
@@ -132,10 +138,10 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                         client.font.width("Change it: /smarttrades filter"),
                         client.font.width("[Keep ]") + longestName)) {
             if (width > LAST_CHAT_LINE_WIDTH) {
-                throw new AssertionError(
-                        "The armor bar hides the end of a line " + width + " wide");
+                wrong.add("the armor bar hides the end of a line " + width + " wide");
             }
         }
+        return wrong;
     }
 
     @Override
