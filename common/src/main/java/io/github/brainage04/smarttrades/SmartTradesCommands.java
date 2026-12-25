@@ -35,7 +35,7 @@ public final class SmartTradesCommands {
                     .command("/smarttrades reroll", "reroll the open villager")
                     .command(
                             "/smarttrades filter <add|remove|toggle>",
-                            "change your keep list",
+                            "edit your keep list",
                             "Then the item and, if you like, one enchantment")
                     .command("/smarttrades filter <list|clear>", "show or empty your keep list")
                     .operatorCommand("/smarttrades config", "show and change the settings");
