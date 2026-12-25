@@ -68,6 +68,7 @@ public final class SmartTradesShowcase {
                     + SmartTrades.CONTROL_BUTTON_HEIGHT / 2;
 
     private static final int READ_TICKS = 25;
+    private static final int LIST_TICKS = 36;
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
@@ -197,7 +198,9 @@ public final class SmartTradesShowcase {
                 sword,
                 ITEMS,
                 true);
-        sneakClick(context, server, thorns);
+        plainClick(context, server, sharpness);
+        sneakClick(context, server, sharpness);
+        unprotected(context, server, thorns);
         filtered(context, server, thorns);
         protectedFromTheStart(context, server, mending);
         buttonsBlocked(context, server, mending);
@@ -272,7 +275,24 @@ public final class SmartTradesShowcase {
         closeTrades(context);
         ClientGameTestCommands.awaitChat(context, "Here are the enchantments");
         ClientGameTestCommands.awaitChat(context, "Mending");
+        // The list takes a while to read, and a scene may not end with that much standing still.
+        ClientGameTestStages.hold(
+                () -> context.getInput().holdKeyFor(options -> options.keyShift, LIST_TICKS));
         endStage(context, id);
+    }
+
+    private static void plainClick(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.click";
+        startStage(context, id, "Right-click", "The librarian opens its trades as usual");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        endStage(context, id);
+        closeTrades(context);
     }
 
     private static void sneakClick(
@@ -288,11 +308,7 @@ public final class SmartTradesShowcase {
                 context,
                 id,
                 "Sneak and right-click with an emerald",
-                "The Thorns book gives way to new trades, and you keep the emerald");
-        openTrades(context);
-        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
-        ClientGameTestStages.hold(context, READ_TICKS);
-        closeTrades(context);
+                "The librarian gets new trades, and you keep the emerald");
         reroll(context);
         ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
         openTrades(context);
@@ -309,6 +325,27 @@ public final class SmartTradesShowcase {
                 });
         endStage(context, id);
         closeTrades(context);
+    }
+
+    private static void unprotected(
+            final ClientGameTestContext context,
+            final TestDedicatedServerContext server,
+            final long seed) {
+        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
+        roll(server, seed);
+        final String id = "smarttrades.unprotected";
+        startStage(
+                context,
+                id,
+                "Without a filter",
+                "A reroll throws away this librarian's Thorns book");
+        openTrades(context);
+        ClientGameTestMouse.glideTo(context, offerResult(context, enchantedOffer(context)));
+        ClientGameTestStages.hold(context, READ_TICKS);
+        closeTrades(context);
+        reroll(context);
+        ClientGameTestCommands.awaitChat(context, "[SmartTrades] Villager trades rerolled.");
+        endStage(context, id);
     }
 
     private static void filtered(
