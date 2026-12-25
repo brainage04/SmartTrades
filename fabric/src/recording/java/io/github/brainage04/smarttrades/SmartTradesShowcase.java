@@ -315,7 +315,7 @@ public final class SmartTradesShowcase {
                 context,
                 id,
                 "Raise Enchanted Item Prices On",
-                "The same roll costs more than " + vanillaPrice + " emeralds now");
+                "The same roll, and its raised levels cost more emeralds");
         typeCommand(context, "smarttrades config " + PRICES + " enable");
         ClientGameTestCommands.awaitChat(context, " is now On.");
         roll(server, seed);
