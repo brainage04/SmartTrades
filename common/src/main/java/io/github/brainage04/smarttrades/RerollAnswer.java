@@ -25,7 +25,7 @@ import net.minecraft.world.item.trading.MerchantOffers;
 
 /**
  * What a reroll changed, trade by trade. Only a part that changed gets an arrow, with the old one
- * grey and the new one white. Pointing at an item shows it with every enchantment.
+ * gray and the new one white. Pointing at an item shows it with every enchantment.
  */
 final class RerollAnswer {
     private static final String ARROW = "\u2192 ";
@@ -136,10 +136,10 @@ final class RerollAnswer {
             final MerchantOffer offer,
             final String start,
             final String end,
-            final ChatFormatting colour) {
+            final ChatFormatting color) {
         return List.of(
-                in(colour, Component.literal(start).append(this.item(offer.getResult()))),
-                in(colour, Component.literal(FOR).append(price(offer)).append(end)));
+                in(color, Component.literal(start).append(this.item(offer.getResult()))),
+                in(color, Component.literal(FOR).append(price(offer)).append(end)));
     }
 
     private static MutableComponent price(final MerchantOffer offer) {
@@ -207,7 +207,7 @@ final class RerollAnswer {
                         .filter(enchantment -> held.getLevel(enchantment) > 0)
                         .findFirst()
                         .orElseGet(() -> held.keySet().iterator().next());
-        // The game's grey would hide which side is the new one.
+        // The game's gray would hide which side is the new one.
         final MutableComponent name =
                 Enchantment.getFullname(first, held.getLevel(first))
                         .copy()
@@ -250,8 +250,8 @@ final class RerollAnswer {
                 "Put it on your keep list, so that a reroll stops at it");
     }
 
-    private static MutableComponent in(final ChatFormatting colour, final Component text) {
-        return Component.empty().append(text).withStyle(colour);
+    private static MutableComponent in(final ChatFormatting color, final Component text) {
+        return Component.empty().append(text).withStyle(color);
     }
 
     private static MutableComponent arrow() {

@@ -71,7 +71,7 @@ public final class SmartTradesShowcase {
     private static final int READ_TICKS = 25;
     private static final int LIST_TICKS = 50;
     private static final int SETTINGS_TICKS = 60;
-    private static final int COMMAND_TICKS = 14;
+    private static final int COMMAND_TICKS = 8;
     private static final int SCREEN_TICKS = 8;
     private static final int LINK_TICKS = 4;
     private static final int LOAD_TIMEOUT_TICKS = 2400;

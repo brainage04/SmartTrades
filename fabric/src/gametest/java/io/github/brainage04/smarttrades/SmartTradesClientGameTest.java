@@ -29,7 +29,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
     private static final int GUI_WIDTH = 640;
 
     /**
-     * The lowest chat line is as high as the armour bar. The hotbar is 182 wide and centred
+     * The lowest chat line is as high as the armor bar. The hotbar is 182 wide and centered
      * (Hud.java:575), and chat starts at 4 (ChatComponent.java:162).
      */
     private static final int LAST_CHAT_LINE_WIDTH = (GUI_WIDTH - 182) / 2 - 4;
@@ -133,7 +133,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                         client.font.width("[Keep ]") + longestName)) {
             if (width > LAST_CHAT_LINE_WIDTH) {
                 throw new AssertionError(
-                        "The armour bar hides the end of a line " + width + " wide");
+                        "The armor bar hides the end of a line " + width + " wide");
             }
         }
     }

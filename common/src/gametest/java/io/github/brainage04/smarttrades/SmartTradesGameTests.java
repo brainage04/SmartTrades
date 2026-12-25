@@ -483,7 +483,7 @@ public final class SmartTradesGameTests {
             helper.assertValueEqual(
                     CommandAnswers.unsharedLines(fixture.messages()),
                     List.of(),
-                    "lines in odd colours");
+                    "lines in odd colors");
             helper.assertValueEqual(
                     openingSays(fixture, novice), List.of(), "what the next trades say");
 
@@ -497,7 +497,7 @@ public final class SmartTradesGameTests {
             helper.assertValueEqual(
                     CommandAnswers.unsharedLines(fixture.messages()),
                     List.of(),
-                    "lines of the list in odd colours");
+                    "lines of the list in odd colors");
             novice.setOffers(paperOffer());
             fixture.clearMessages();
             TradeRerollService.reroll(player, novice, false);
@@ -1142,14 +1142,14 @@ public final class SmartTradesGameTests {
                                 ? said.startsWith("[SmartTrades] " + answer)
                                 : said.equals("[SmartTrades] " + answer),
                 "Expected the answer '" + answer + "', got: " + said);
-        // CommandAnswers knows no row whose value is grey before an arrow.
+        // CommandAnswers knows no row whose value is gray before an arrow.
         if (answer.equals("New trades:")) {
             assertPalette(helper, fixture);
         } else {
             helper.assertValueEqual(
                     CommandAnswers.unsharedLines(fixture.messages()),
                     List.of(),
-                    "lines in odd colours");
+                    "lines in odd colors");
         }
         helper.assertValueEqual(fixture.clicks(), 0, "clicks without a command");
         helper.assertFalse(
@@ -1365,7 +1365,7 @@ public final class SmartTradesGameTests {
         final List<String> lines = answer(fixture, List.of(before), List.of(after));
         helper.assertValueEqual(lines.get(1), "Trade 1/1: " + expected, "the change");
         assertPalette(helper, fixture);
-        // Up to the last arrow of each part everything is old and grey, and what follows is new.
+        // Up to the last arrow of each part everything is old and gray, and what follows is new.
         final StringBuilder white = new StringBuilder();
         fixture.messages()
                 .get(1)
@@ -1397,7 +1397,7 @@ public final class SmartTradesGameTests {
             for (final Component part : message.toFlatList()) {
                 helper.assertTrue(
                         part.getString().isBlank() || palette.contains(part.getStyle().getColor()),
-                        "A part in another colour: " + part);
+                        "A part in another color: " + part);
             }
         }
     }
@@ -1641,7 +1641,7 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
-    public static void everyCommandClicksOnceInTheSharedColours(final GameTestHelper helper) {
+    public static void everyCommandClicksOnceInTheSharedColors(final GameTestHelper helper) {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
         final boolean oldBooks = config.maxEnchantedBookTrades();
         final boolean oldItems = config.maxEnchantedItemTrades();

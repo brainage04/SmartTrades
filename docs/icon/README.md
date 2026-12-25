@@ -10,13 +10,13 @@ square, a power of two, 512 or 1024 px). The mod ships byte-identical copies at
 `fabric/src/gametest/resources/assets/smarttrades/icon.png`.
 
 Two layers: behind, the vanilla **Luck** mob-effect icon enlarged 2x; in front, a **villager
-head** (full 8x10 face plus its nose) enlarged 2x and centred.
+head** (full 8x10 face plus its nose) enlarged 2x and centered.
 
 ## How it was made
 
 **Method: generated pixel art from vanilla textures**, a deterministic offline composition of
 official Minecraft textures with Pillow (not an in-game screenshot and not a Blender render);
-the only pixel operations used are nearest-neighbour enlargement, alpha compositing and a
+the only pixel operations used are nearest-neighbor enlargement, alpha compositing and a
 transparent-border trim.
 
 | | |
@@ -25,7 +25,7 @@ transparent-border trim.
 | Background source | official Java 1.21.4 `assets/minecraft/textures/mob_effect/luck.png` (18x18, sha256 `6289a3a1…`), pinned by URL + member + sha256 in `provenance.json` |
 | Background handling | the texture's fully transparent 1-pixel padding is cropped off (`(1,1)-(17,17)`) to give exactly 16x16 of content (a trim, not a resample), then doubled to 32x32 |
 | Foreground source | official Java 1.21.4 `assets/minecraft/textures/entity/villager/villager.png` (sha256 `dca7cc3e…`) |
-| Foreground geometry | the **full 8x10 villager face** UV `(8,8)-(16,18)`, all ten rows including the chin rather than the 8x8 player crop, with the nose's front UV `(26,2)-(28,6)` overlaid at `(3,6)`; then doubled to 16x20 and centred at `(8,6)` on the 32x32 canvas |
+| Foreground geometry | the **full 8x10 villager face** UV `(8,8)-(16,18)`, all ten rows including the chin rather than the 8x8 player crop, with the nose's front UV `(26,2)-(28,6)` overlaid at `(3,6)`; then doubled to 16x20 and centered at `(8,6)` on the 32x32 canvas |
 | Composition | 32x32 canvas, background at `(0,0)`, face on top at `(8,6)` |
 | Final size | the 32x32 composition enlarged 16x with NEAREST to 512x512 (`smart-trades-512.png`) |
 
@@ -77,7 +77,7 @@ itself never downloads anything; it only reads `sources/`.
   so on the second entry the already-written file fails the checksum comparison and the script
   raises after writing 13 of its 17 files. `render.py` needs the file, so it is shipped here
   verified against the `item/potion.png` pin.
-* All colours and pixels come from those sources; nothing is interpolated, so the icon is crisp
+* All colors and pixels come from those sources; nothing is interpolated, so the icon is crisp
   at 32x32 and at integer multiples of it such as the shipped 512x512.
 
 ## Working-tree note
