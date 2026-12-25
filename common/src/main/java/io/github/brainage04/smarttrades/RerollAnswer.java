@@ -81,7 +81,10 @@ final class RerollAnswer {
                                 "smarttrades.trade.for", "%s for %s", item, amount(cost));
         final ItemStack extra = offer.getCostB();
         // A librarian always wants a book for an enchanted one, so that is not worth the room.
-        if (extra.isEmpty() || extra.is(Items.BOOK) && offer.getResult().is(Items.ENCHANTED_BOOK)) {
+        if (extra.isEmpty()
+                || extra.is(Items.BOOK)
+                        && extra.getCount() == 1
+                        && offer.getResult().is(Items.ENCHANTED_BOOK)) {
             return trade;
         }
         return trade.append(" + ").append(amount(extra));

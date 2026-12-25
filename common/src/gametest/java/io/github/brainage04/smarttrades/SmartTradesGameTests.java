@@ -1400,8 +1400,11 @@ public final class SmartTradesGameTests {
                             sides[0],
                             trade < count ? texts.get(trade) : "nothing",
                             "what the trade was");
+                    // A roll can come out as the trade it replaces.
                     helper.assertTrue(
-                            trade < now ? sides[1].contains("emerald") : sides[1].equals("nothing"),
+                            trade < now
+                                    ? sides[1].contains("emerald") || sides[1].equals("the same")
+                                    : sides[1].equals("nothing"),
                             "What the trade is now must have its price: " + lines);
                 }
                 helper.assertValueEqual(
@@ -1410,6 +1413,14 @@ public final class SmartTradesGameTests {
                         "lines in odd colours");
                 helper.assertValueEqual(fixture.clicks(), 0, "clicks without a command");
                 villager.discard();
+            }
+
+            final RerollAnswer answer = new RerollAnswer(level.registryAccess());
+            for (final MerchantOffer trade : trades) {
+                helper.assertValueEqual(
+                        answer.trade(trade.copy(), trade).getString(),
+                        "the same",
+                        "a trade that a reroll gave again");
             }
 
             final Villager villager =
@@ -1633,6 +1644,7 @@ public final class SmartTradesGameTests {
         final SmartTradesConfig config = SmartTradesConfigManager.config();
         final boolean oldBooks = config.maxEnchantedBookTrades();
         final boolean oldItems = config.maxEnchantedItemTrades();
+        final boolean oldPrices = config.raiseEnchantedItemPrices();
         final List<String> commands =
                 new ArrayList<>(
                         List.of(
@@ -1662,6 +1674,7 @@ public final class SmartTradesGameTests {
             // The reload puts another object in place of the one above.
             SmartTradesConfigManager.config().setMaxEnchantedBookTrades(oldBooks);
             SmartTradesConfigManager.config().setMaxEnchantedItemTrades(oldItems);
+            SmartTradesConfigManager.config().setRaiseEnchantedItemPrices(oldPrices);
             SmartTradesConfigManager.save();
         }
         helper.succeed();
