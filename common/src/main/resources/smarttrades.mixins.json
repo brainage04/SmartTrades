@@ -7,9 +7,6 @@
 		"EnchantWithLevelsFunctionMixin",
 		"VillagerMixin"
 	],
-	"client": [
-		"MerchantScreenMixin"
-	],
 	"injectors": {
 		"defaultRequire": 1
 	}

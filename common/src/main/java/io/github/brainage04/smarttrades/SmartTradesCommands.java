@@ -21,18 +21,13 @@ import net.minecraft.world.item.enchantment.Enchantment;
 
 public final class SmartTradesCommands {
     private static final String ROOT_LITERAL = "smarttrades";
-    private static final String REROLL_LITERAL = "reroll";
     private static final String FILTER_LITERAL = "filter";
-    private static final String TOGGLE_LITERAL = "toggle";
-    public static final List<String> REROLL_PATH = List.of(ROOT_LITERAL, REROLL_LITERAL);
-    public static final List<String> FILTER_TOGGLE_PATH =
-            List.of(ROOT_LITERAL, FILTER_LITERAL, TOGGLE_LITERAL);
     private static final String ITEM_ARGUMENT = "item";
     private static final String ENCHANTMENT_ARGUMENT = "enchantment";
 
     private static final HelpPage HELP =
             HelpPage.create(SmartTrades.FEEDBACK, ROOT_LITERAL)
-                    .command("/smarttrades reroll", "reroll the open villager")
+                    .line("Sneak + right-click a villager with an emerald to reroll it.")
                     .command(
                             "/smarttrades filter <add|remove|toggle>",
                             "edit your keep list",
@@ -42,24 +37,16 @@ public final class SmartTradesCommands {
 
     private SmartTradesCommands() {}
 
-    public static boolean isAvailable(
-            final CommandDispatcher<?> dispatcher, final List<String> path) {
-        return dispatcher.findNode(path) != null;
-    }
-
     public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
         HELP.register(dispatcher);
         dispatcher.register(
                 Commands.literal(ROOT_LITERAL)
                         .then(SmartTradesConfigCommand.node())
                         .then(
-                                Commands.literal(REROLL_LITERAL)
-                                        .executes(context -> reroll(context.getSource())))
-                        .then(
                                 Commands.literal(FILTER_LITERAL)
                                         .then(filterMutation("add", EnumMutation.ADD))
                                         .then(filterMutation("remove", EnumMutation.REMOVE))
-                                        .then(filterMutation(TOGGLE_LITERAL, EnumMutation.TOGGLE))
+                                        .then(filterMutation("toggle", EnumMutation.TOGGLE))
                                         .then(
                                                 Commands.literal("list")
                                                         .executes(
@@ -72,19 +59,6 @@ public final class SmartTradesCommands {
                                                                         clear(
                                                                                 context
                                                                                         .getSource())))));
-    }
-
-    /** The answers go to the player instead of the command's source, so they do not click. */
-    private static int reroll(final CommandSourceStack source)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        final ServerPlayer player = source.getPlayerOrException();
-        if (TradeRerollService.isCoolingDown(player)) {
-            return 0;
-        }
-        if (!source.isSilent()) {
-            SmartTrades.FEEDBACK.notificationSound(player);
-        }
-        return TradeRerollService.rerollTradingVillager(player);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> filterMutation(

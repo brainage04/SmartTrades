@@ -9,14 +9,13 @@ SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that imp
 - **Item prices**: enchanted items keep vanilla's price, or cost more for their raised levels when an operator turns on `raise_enchanted_item_prices`: an item then costs its own price plus the enchanting level that its raised enchantments need, up to 64 emeralds, so a Sharpness V diamond sword costs 53 emeralds instead of 13 to 27
 - **Fixed-price trades**: trades that set their own price and only happen to carry enchantments are not repriced, and the `trade_rebalance` experiment's master librarian is one of them, so a Sharpness III book it lists that is raised to Sharpness V still costs what Sharpness III cost
 - **Rerolling**: any player outside spectator mode, also on a vanilla client, can reroll a villager by sneak-right-clicking it with an emerald in their main hand, and the emerald is not consumed
-- **What changed**: after a reroll, chat shows each trade as it was and as it is now, with the enchantment, its level and the price, and pointing at a trade shows the whole item
+- **What changed**: after a reroll, chat shows each trade with what changed in it, such as `Trade 1/2: Curse of Binding → Bane of Arthropods V Book for 16 → 34 Emeralds`, pointing at a trade shows the whole item, and a click on `[Keep Bane of Arthropods]` puts a new book on your keep list
 - **Reroll rules**: a villager can be rerolled only when it is an adult whose profession has novice trades (nitwits and unemployed villagers have none), it is still a novice with zero trade experience, none of its offers have been used, none of its current offers are on that player's keep list, and it is not trading with another player
 - **Reroll cooldown**: a player can reroll at most once every 10 ticks (0.5 seconds), a click inside that cooldown does nothing, and holding the use key keeps rerolling at that rate
 - **Blocked rerolls**: when a villager cannot be rerolled, chat says why, and names the trade when it is on your keep list, with a link that takes it off the list. Sneak-right-clicking with an emerald never opens the trades
 - **Keep list**: a reroll stops when the villager offers something on your keep list (enchanted outputs by item and enchantment, other outputs by item), which is stored per player and kept across worlds, so `/smarttrades filter add minecraft:enchanted_book minecraft:mending` keeps any Mending book
 - **On the list from the start**: enchanted books with one of 15 widely wanted enchantments, such as Mending, Unbreaking or Sharpness, at its highest level are on every player's keep list, and each player can take any of them off their own
-- **First use**: the first time a player trades with or rerolls a villager, chat lists those enchantments and how to change them
-- **Client buttons**: players with SmartTrades installed on the client also get **Reroll trades** and **Toggle filter** buttons beneath the standard trading screen on servers that run it, and each button appears only while the server lets the player use its command (`reroll` or `filter toggle`)
+- **First use**: chat says how to reroll the first time a player opens trades that can be rerolled, and shows the keep list at the first reroll
 
 ## Requirements
 
@@ -28,7 +27,6 @@ SmartTrades is a server-side Fabric and NeoForge mod for Minecraft 26.3 that imp
 ## Commands
 
 - `/smarttrades help` - shows the command summary
-- `/smarttrades reroll` - rerolls the villager in your open trading session
 - `/smarttrades filter <add|remove|toggle> <item> [enchantment]` - puts a trade on your keep list, takes it off, or switches between the two
 - `/smarttrades filter <list|clear>` - shows or empties your keep list
 - `/smarttrades config [status]` - shows every setting

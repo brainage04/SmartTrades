@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -30,6 +31,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.Identifier;
@@ -40,11 +43,9 @@ import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
-import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
@@ -392,89 +393,6 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
-    public static void rerollRecalculatesOpenMerchantResult(final GameTestHelper helper) {
-        try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
-            final ServerPlayer player = fixture.player();
-            final Villager villager =
-                    createVillager(
-                            helper, helper.getLevel(), VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
-            final MerchantOffers offers = new MerchantOffers();
-            offers.add(
-                    new MerchantOffer(
-                            new ItemCost(Items.EMERALD),
-                            java.util.Optional.of(new ItemCost(Items.BOOK)),
-                            new ItemStack(Items.DIAMOND),
-                            1,
-                            1,
-                            0));
-            offers.add(
-                    new MerchantOffer(
-                            new ItemCost(Items.EMERALD),
-                            java.util.Optional.of(new ItemCost(Items.BOOK)),
-                            new ItemStack(Items.NETHER_STAR),
-                            1,
-                            1,
-                            0));
-            villager.setOffers(offers);
-            villager.setTradingPlayer(player);
-            final var previousMenu = player.containerMenu;
-            final var menu =
-                    new net.minecraft.world.inventory.MerchantMenu(
-                            1, player.getInventory(), villager);
-            player.containerMenu = menu;
-            try {
-                menu.getSlot(0).set(new ItemStack(Items.EMERALD, 64));
-                menu.getSlot(1).set(new ItemStack(Items.BOOK, 3));
-                menu.setSelectionHint(1);
-                helper.assertTrue(
-                        menu.getSlot(2).getItem().is(Items.NETHER_STAR),
-                        "Old offer must initially have a result");
-                helper.assertTrue(
-                        TradeRerollService.reroll(player, villager, false),
-                        "An open eligible merchant must reroll");
-                helper.assertTrue(
-                        !menu.getSlot(2).getItem().is(Items.NETHER_STAR),
-                        "Old output must not remain collectible after reroll");
-                helper.assertTrue(
-                        menu.getSlot(0).getItem().getCount() == 64,
-                        "Recalculation must preserve the first payment");
-                helper.assertTrue(
-                        menu.getSlot(1).getItem().is(Items.BOOK)
-                                && menu.getSlot(1).getItem().getCount() == 3,
-                        "Recalculation must preserve the second payment");
-                // Equal-cost offers expose the retained selection without depending on randomized
-                // reroll outputs.
-                final MerchantOffers selectionProbe = new MerchantOffers();
-                selectionProbe.add(
-                        new MerchantOffer(
-                                new ItemCost(Items.EMERALD),
-                                java.util.Optional.of(new ItemCost(Items.BOOK)),
-                                new ItemStack(Items.DIAMOND),
-                                1,
-                                1,
-                                0));
-                selectionProbe.add(
-                        new MerchantOffer(
-                                new ItemCost(Items.EMERALD),
-                                java.util.Optional.of(new ItemCost(Items.BOOK)),
-                                new ItemStack(Items.GOLD_INGOT),
-                                1,
-                                1,
-                                0));
-                villager.setOffers(selectionProbe);
-                menu.getSlot(0).setChanged();
-                helper.assertTrue(
-                        menu.getSlot(2).getItem().is(Items.GOLD_INGOT),
-                        "Reroll must retain offer 1 so the server stays aligned with the displayed client selection");
-            } finally {
-                player.containerMenu = previousMenu;
-                villager.setTradingPlayer(null);
-            }
-        }
-        helper.succeed();
-    }
-
-    @ServerGameTest(maxTicks = 40)
     public static void defaultsProtectOnlyBooksAtTheHighestLevel(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -542,64 +460,64 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
-    public static void theFirstTradeOrRerollIntroducesTheDefaultsOnce(final GameTestHelper helper) {
-        try (GameTestPlayer trader = GameTestPlayer.mock(helper);
-                GameTestPlayer reroller = GameTestPlayer.mock(helper)) {
-            final Villager villager =
-                    createVillager(
-                            helper, helper.getLevel(), VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
-            villager.setOffers(paperOffer());
-            trader.clearMessages();
-            final SmartTradesConfig config = SmartTradesConfigManager.config();
-            final List<String> configured = config.defaultProtectedEnchantments();
-            config.setDefaultProtectedEnchantments(List.of());
-            try {
-                villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
-            } finally {
-                config.setDefaultProtectedEnchantments(configured);
-            }
-            helper.assertTrue(
-                    !toldWith(trader, "smarttrades.intro"),
-                    "Without defaults there is nothing to introduce yet");
-            villager.setTradingPlayer(null);
-            villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
-            helper.assertTrue(
-                    toldWith(trader, "smarttrades.intro"),
-                    "The first trade with defaults must introduce them");
-            helper.assertTrue(
-                    trader.messages().stream()
-                            .anyMatch(message -> message.getString().startsWith("Mending, ")),
-                    "The introduction must name the enchantments");
-            villager.setTradingPlayer(null);
-            trader.clearMessages();
-            villager.interact(trader.player(), InteractionHand.MAIN_HAND, villager.position());
-            helper.assertTrue(
-                    !toldWith(trader, "smarttrades.intro"), "The introduction must come only once");
-            villager.setTradingPlayer(null);
+    public static void theFirstTradesToRerollSayHowAndTheFirstRerollShowsTheList(
+            final GameTestHelper helper) {
+        final String how =
+                "[SmartTrades] To reroll these trades, sneak and right-click\nthe villager with an emerald.";
+        final ServerLevel level = helper.getLevel();
+        try (GameTestPlayer fixture = GameTestPlayer.mock(helper);
+                GameTestPlayer clearer = GameTestPlayer.mock(helper)) {
+            final ServerPlayer player = fixture.player();
+            final Villager experienced =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 2, 2, 2, 2);
+            final Villager novice =
+                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
+            novice.setOffers(paperOffer());
+            helper.assertValueEqual(
+                    openingSays(fixture, experienced),
+                    List.of(),
+                    "what trades say that cannot be rerolled");
+            helper.assertValueEqual(
+                    openingSays(fixture, novice), List.of(how), "what the first trades say");
+            helper.assertValueEqual(
+                    CommandAnswers.unsharedLines(fixture.messages()),
+                    List.of(),
+                    "lines in odd colours");
+            helper.assertValueEqual(
+                    openingSays(fixture, novice), List.of(), "what the next trades say");
 
-            final ServerPlayer player = reroller.player();
-            final PlayerTradeFilters filters = PlayerTradeFilters.shared();
-            filters.clear(player);
-            filters.add(player, TradeFilter.fromStack(new ItemStack(Items.BOOK)));
-            reroller.clearMessages();
-            villager.interact(player, InteractionHand.MAIN_HAND, villager.position());
+            fixture.clearMessages();
+            TradeRerollService.reroll(player, novice, false);
             helper.assertTrue(
-                    !toldWith(reroller, "smarttrades.intro"),
-                    "A player who dropped the defaults needs no introduction to them");
-            villager.setTradingPlayer(null);
+                    fixture.messageTexts().size() == 3
+                            && toldWith(fixture, "smarttrades.intro")
+                            && fixture.messageTexts().get(1).startsWith("Mending, "),
+                    "The first reroll must show the keep list: " + fixture.messageTexts());
+            helper.assertValueEqual(
+                    CommandAnswers.unsharedLines(fixture.messages()),
+                    List.of(),
+                    "lines of the list in odd colours");
+            novice.setOffers(paperOffer());
+            fixture.clearMessages();
+            TradeRerollService.reroll(player, novice, false);
+            helper.assertTrue(
+                    fixture.messages().isEmpty(), "The next reroll must not show it again");
 
-            config.setDefaultProtectedEnchantments(List.of("minecraft:knockback"));
-            reroller.clearMessages();
-            try {
-                TradeRerollService.reroll(player, villager, false);
-            } finally {
-                config.setDefaultProtectedEnchantments(configured);
-            }
+            PlayerTradeFilters.shared().clear(clearer.player());
+            novice.setOffers(paperOffer());
+            clearer.clearMessages();
+            TradeRerollService.reroll(clearer.player(), novice, false);
             helper.assertTrue(
-                    toldWith(reroller, "smarttrades.intro"),
-                    "The first reroll with an applicable default must introduce it");
+                    clearer.messages().isEmpty(), "An empty keep list needs no introduction");
         }
         helper.succeed();
+    }
+
+    private static List<String> openingSays(final GameTestPlayer fixture, final Villager villager) {
+        fixture.clearMessages();
+        villager.interact(fixture.player(), InteractionHand.MAIN_HAND, villager.position());
+        villager.setTradingPlayer(null);
+        return fixture.messageTexts();
     }
 
     private static MerchantOffers bookOffer(
@@ -690,8 +608,6 @@ public final class SmartTradesGameTests {
                 command(player, "filter add minecraft:book");
                 helper.assertTrue(
                         command(player, "filter clear") == 1, "Clear must remove stored filters");
-                helper.assertTrue(
-                        command(player, "reroll") == 0, "Reroll requires an open trading session");
             } finally {
                 filters.clear(player);
                 filters.clear(other);
@@ -1048,55 +964,6 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
-    public static void rerollCommandReachesTheWholeTradingRange(final GameTestHelper helper) {
-        final ServerLevel level = helper.getLevel();
-        try (GameTestPlayer fixture = GameTestPlayer.mock(helper, GameType.SURVIVAL)) {
-            final ServerPlayer player = fixture.moveTo(helper, new BlockPos(1, 1, 1)).player();
-            player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE).setBaseValue(6.0);
-            final double tradingRange =
-                    player.entityInteractionRange() + Container.DEFAULT_DISTANCE_BUFFER;
-
-            final Villager beyondRange =
-                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
-            try {
-                beyondRange.snapTo(
-                        player.getX(), player.getEyeY() + tradingRange + 0.1, player.getZ());
-                beyondRange.setTradingPlayer(player);
-                helper.assertFalse(
-                        beyondRange.stillValid(player),
-                        "The far villager must be outside vanilla's trading range");
-                helper.assertTrue(
-                        TradeRerollService.rerollTradingVillager(player) == 0,
-                        "The command must not reach a villager whose trading screen vanilla closes");
-            } finally {
-                beyondRange.discard();
-            }
-
-            final Villager withinRange =
-                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 2, 2);
-            try {
-                withinRange.snapTo(player.getX(), player.getY() + 10.0, player.getZ());
-                withinRange.setOffers(paperOffer());
-                withinRange.setTradingPlayer(player);
-                helper.assertTrue(
-                        withinRange.stillValid(player),
-                        "The near villager must be inside vanilla's trading range");
-                helper.assertFalse(
-                        player.getBoundingBox()
-                                .inflate(8.0)
-                                .intersects(withinRange.getBoundingBox()),
-                        "The near villager must be more than 8 blocks away");
-                helper.assertTrue(
-                        TradeRerollService.rerollTradingVillager(player) == 1,
-                        "The command must reach a trading villager anywhere in the trading range");
-            } finally {
-                withinRange.discard();
-            }
-        }
-        helper.succeed();
-    }
-
-    @ServerGameTest(maxTicks = 40)
     public static void rerollCooldownSpacesRepeatedRerolls(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final GameTestPlayer fixture = GameTestPlayer.mock(helper);
@@ -1125,20 +992,6 @@ public final class SmartTradesGameTests {
             helper.assertTrue(
                     villager.getTradingPlayer() == null,
                     "A gesture during the cooldown must not open trading");
-            villager.setTradingPlayer(player);
-            helper.assertTrue(
-                    villager.stillValid(player), "The command must be able to see the villager");
-            helper.assertTrue(
-                    TradeRerollService.rerollTradingVillager(player) == 0,
-                    "The command during the cooldown must not reroll");
-            fixture.clearMessages();
-            configCommand(helper, player.createCommandSourceStack(), "reroll");
-            helper.assertTrue(
-                    fixture.clicks() == 0 && fixture.messages().isEmpty(),
-                    "The command during the cooldown must be silent");
-            villager.setTradingPlayer(null);
-            helper.assertTrue(
-                    offersPaper(villager), "The command during the cooldown must keep the offers");
 
             helper.runAfterDelay(
                     TradeRerollService.REROLL_COOLDOWN_TICKS,
@@ -1341,103 +1194,210 @@ public final class SmartTradesGameTests {
     }
 
     @ServerGameTest(maxTicks = 40)
-    public static void aRerollSaysWhatEachTradeWasAndIs(final GameTestHelper helper) {
-        final ServerLevel level = helper.getLevel();
-        final var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        final Holder<Enchantment> thorns = enchantments.getOrThrow(Enchantments.THORNS);
-        final ItemStack sword =
-                enchantedStack(
-                        new ItemStack(Items.IRON_SWORD),
-                        DataComponents.ENCHANTMENTS,
-                        enchantments.getOrThrow(Enchantments.UNBREAKING),
-                        3);
-        sword.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), 5);
-        final MerchantOffer buys =
-                new MerchantOffer(
-                        new ItemCost(Items.PAPER, 24), new ItemStack(Items.EMERALD), 1, 1, 0);
-        final MerchantOffer sellsBook =
-                new MerchantOffer(
-                        new ItemCost(Items.EMERALD, 20),
-                        java.util.Optional.of(new ItemCost(Items.BOOK)),
-                        bookOffer(thorns, 3).getFirst().getResult(),
-                        1,
-                        1,
-                        0);
-        final MerchantOffer sellsSword =
-                new MerchantOffer(new ItemCost(Items.EMERALD, 47), sword, 1, 1, 0);
-        final MerchantOffer swaps =
-                new MerchantOffer(
-                        new ItemCost(Items.EMERALD),
-                        java.util.Optional.of(new ItemCost(Items.GRAVEL, 10)),
-                        new ItemStack(Items.FLINT, 10),
-                        1,
-                        1,
-                        0);
-        final List<String> texts =
-                List.of(
-                        "1 Emerald for 24 Paper",
-                        "Thorns III Book for 20 Emeralds",
-                        "Sharpness V +1 Iron Sword for 47 Emeralds",
-                        "10 Flint for 1 Emerald + 10 Gravel");
-        final List<MerchantOffer> trades = List.of(buys, sellsBook, sellsSword, swaps);
+    public static void aRerollSaysOnlyWhatChanged(final GameTestHelper helper) {
+        final var enchantments =
+                helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        final ItemStack curse = book(enchantments.getOrThrow(Enchantments.BINDING_CURSE), 1);
+        final ItemStack bane = book(enchantments.getOrThrow(Enchantments.BANE_OF_ARTHROPODS), 5);
+        final ItemStack thorns = book(enchantments.getOrThrow(Enchantments.THORNS), 3);
+        final ItemStack projectile =
+                book(enchantments.getOrThrow(Enchantments.PROJECTILE_PROTECTION), 4);
+        final ItemStack shelf = new ItemStack(Items.BOOKSHELF);
+        final ItemStack emerald = new ItemStack(Items.EMERALD);
+        final ItemStack sharp = new ItemStack(Items.IRON_SWORD);
+        sharp.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), 5);
+        sharp.enchant(enchantments.getOrThrow(Enchantments.UNBREAKING), 3);
+        final ItemStack smite = new ItemStack(Items.IRON_SWORD);
+        smite.enchant(enchantments.getOrThrow(Enchantments.SMITE), 5);
+        final ItemStack flint = new ItemStack(Items.FLINT, 10);
+        final Item gem = Items.EMERALD;
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
-            final ServerPlayer player = fixture.moveTo(helper, new BlockPos(1, 1, 2)).player();
+            final ServerPlayer player = fixture.player();
             PlayerTradeFilters.shared().clear(player);
-            for (int count = 0; count <= trades.size(); count++) {
-                final Villager villager =
-                        createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
-                final MerchantOffers offers = new MerchantOffers();
-                offers.addAll(trades.subList(0, count));
-                villager.setOffers(offers);
-                fixture.clearMessages();
-                helper.assertTrue(
-                        TradeRerollService.reroll(player, villager, true), "It must reroll");
-                final List<String> lines = fixture.messageTexts();
-                final List<MerchantOffer> now = villager.getOffers();
-                helper.assertValueEqual(
-                        lines.getFirst(), "[SmartTrades] New trades:", "the first line");
-                helper.assertValueEqual(
-                        lines.size(), 1 + Math.max(count, now.size()), "one row for each trade");
-                for (int trade = 0; trade < lines.size() - 1; trade++) {
-                    final String row = lines.get(trade + 1);
-                    if (trade >= count) {
-                        helper.assertTrue(
-                                row.matches("New trade! .+ for .+"),
-                                "A trade that replaces nothing is a new one: " + row);
-                    } else if (trade >= now.size()) {
-                        helper.assertValueEqual(row, "Gone: " + texts.get(trade), "a lost trade");
-                    } else {
-                        // The new side stands below when both do not fit one line.
-                        final String[] sides = row.split("[ \n]\u2192 ", -1);
-                        helper.assertValueEqual(sides.length, 2, "the sides of " + row);
-                        helper.assertTrue(
-                                row.contains("\n") || row.length() <= 53,
-                                "The chat would wrap this line: " + row);
-                        helper.assertValueEqual(sides[0], texts.get(trade), "what it was");
-                        helper.assertTrue(
-                                sides[1].matches(".*Emerald.* for .+|.+ for .*Emerald.*"),
-                                "What it is now must have its price: " + row);
-                    }
-                }
-                helper.assertValueEqual(
-                        CommandAnswers.unsharedLines(fixture.messages()),
-                        List.of(),
-                        "lines in odd colours");
-                helper.assertValueEqual(fixture.clicks(), 0, "clicks without a command");
-                villager.discard();
-            }
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(curse, gem, 16, Items.BOOK, 1),
+                    offer(bane, gem, 34, Items.BOOK, 1),
+                    "Curse of Binding \u2192 Bane of Arthropods V Book\nfor 16 \u2192 34 Emeralds");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(shelf, gem, 9),
+                    offer(shelf, gem, 9),
+                    "Bookshelf for 9 Emeralds (unchanged)");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(shelf, gem, 9),
+                    offer(thorns, gem, 40, Items.BOOK, 1),
+                    "Bookshelf \u2192 Thorns III Book for 9 \u2192 40 Emeralds");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(shelf, gem, 9),
+                    offer(shelf, gem, 1),
+                    "Bookshelf for 9 \u2192 1 Emerald");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(shelf, gem, 9),
+                    offer(thorns, gem, 9, Items.BOOK, 1),
+                    "Bookshelf \u2192 Thorns III Book for 9 Emeralds");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(emerald, Items.PAPER, 20),
+                    offer(emerald, Items.PAPER, 24),
+                    "1 Emerald for 20 \u2192 24 Paper");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(emerald, Items.PAPER, 24),
+                    offer(emerald, Items.COAL, 15),
+                    "1 Emerald for 24 Paper \u2192 15 Coal");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(shelf, gem, 9),
+                    offer(emerald, Items.PAPER, 24),
+                    "Bookshelf for 9 Emeralds\n\u2192 1 Emerald for 24 Paper");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(flint, gem, 1, Items.GRAVEL, 10),
+                    offer(flint, gem, 2, Items.GRAVEL, 10),
+                    "10 Flint for 1 \u2192 2 Emeralds + 10 Gravel");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(sharp, gem, 21),
+                    offer(smite, gem, 30),
+                    "Sharpness V +1 \u2192 Smite V Iron Sword\nfor 21 \u2192 30 Emeralds");
+            assertChange(
+                    helper,
+                    fixture,
+                    offer(projectile, gem, 21, Items.BOOK, 1),
+                    offer(bane, gem, 34, Items.BOOK, 1),
+                    "Projectile Protection IV\n\u2192 Bane of Arthropods V Book for 21 \u2192 34 Emeralds");
+
+            final MerchantOffer shelfOffer = offer(shelf, gem, 9);
+            final MerchantOffer baneOffer = offer(bane, gem, 34, Items.BOOK, 1);
+            final MerchantOffer thornsOffer = offer(thorns, gem, 40, Items.BOOK, 1);
+            helper.assertValueEqual(
+                    answer(fixture, List.of(shelfOffer), List.of(shelfOffer, baneOffer)),
+                    List.of(
+                            "[SmartTrades] New trades:",
+                            "Trade 1/2: Bookshelf for 9 Emeralds (unchanged)",
+                            "Trade 2/2: New trade! Bane of Arthropods V Book for 34 Emeralds",
+                            "[Keep Bane of Arthropods]"),
+                    "an answer with one trade more");
+            helper.assertValueEqual(
+                    answer(fixture, List.of(shelfOffer, baneOffer), List.of(shelfOffer)),
+                    List.of(
+                            "[SmartTrades] New trades:",
+                            "Trade 1/2: Bookshelf for 9 Emeralds (unchanged)",
+                            "Trade 2/2: Bane of Arthropods V Book for 34 Emeralds (gone)"),
+                    "an answer with one trade fewer");
+            final List<String> twoBooks =
+                    answer(
+                            fixture,
+                            List.of(shelfOffer, shelfOffer),
+                            List.of(baneOffer, thornsOffer));
+            helper.assertTrue(
+                    twoBooks.stream().filter(line -> line.startsWith("[Keep ")).count() == 1L,
+                    "Two new books must not give two links: " + twoBooks);
+
+            final String link =
+                    fixture.messages().getLast().toFlatList().stream()
+                            .map(part -> part.getStyle().getClickEvent())
+                            .filter(ClickEvent.RunCommand.class::isInstance)
+                            .map(click -> ((ClickEvent.RunCommand) click).command())
+                            .findFirst()
+                            .orElse("");
+            helper.assertTrue(
+                    command(player, link.substring("/smarttrades ".length())) == 1,
+                    "The link must put the book on the keep list: " + link);
+            helper.assertTrue(
+                    answer(fixture, List.of(shelfOffer), List.of(baneOffer)).stream()
+                            .noneMatch(line -> line.startsWith("[Keep ")),
+                    "A book on the keep list needs no link");
+            PlayerTradeFilters.shared().clear(player);
 
             final Villager villager =
-                    createVillager(helper, level, VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
-            villager.setTradingPlayer(player);
+                    createVillager(
+                            helper, helper.getLevel(), VillagerProfession.LIBRARIAN, 1, 2, 1, 2);
             fixture.clearMessages();
-            helper.assertTrue(command(player, "reroll") == 1, "The button's command must reroll");
             helper.assertTrue(
-                    fixture.messageTexts().size() > 1
-                            && fixture.messageTexts().getFirst().endsWith("New trades:"),
-                    "The button must give the same answer: " + fixture.messageTexts());
+                    TradeRerollService.reroll(player, villager, true), "The villager must reroll");
+            helper.assertTrue(
+                    answers(fixture) == 1L && fixture.messageTexts().get(1).startsWith("Trade 1/"),
+                    "A reroll must send its answer: " + fixture.messageTexts());
         }
         helper.succeed();
+    }
+
+    private static void assertChange(
+            final GameTestHelper helper,
+            final GameTestPlayer fixture,
+            final MerchantOffer before,
+            final MerchantOffer after,
+            final String expected) {
+        final List<String> lines = answer(fixture, List.of(before), List.of(after));
+        helper.assertValueEqual(lines.get(1), "Trade 1/1: " + expected, "the change");
+        // Up to the last arrow of each part everything is old and grey, and what follows is new.
+        final StringBuilder white = new StringBuilder();
+        fixture.messages()
+                .get(1)
+                .visit(
+                        (style, text) -> {
+                            if (TextColor.fromLegacyFormat(ChatFormatting.WHITE)
+                                    .equals(style.getColor())) {
+                                white.append(text);
+                            }
+                            return java.util.Optional.empty();
+                        },
+                        Style.EMPTY);
+        helper.assertTrue(
+                expected.endsWith("(unchanged)")
+                        ? white.toString().isBlank()
+                        : !white.toString().contains("\u2192")
+                                && expected.endsWith(
+                                        white.substring(white.toString().lastIndexOf("for ") + 4)),
+                "The new side must be white: " + white);
+    }
+
+    private static List<String> answer(
+            final GameTestPlayer fixture,
+            final List<MerchantOffer> before,
+            final List<MerchantOffer> after) {
+        fixture.clearMessages();
+        SmartTrades.FEEDBACK.rows(
+                fixture.player(), new RerollAnswer(fixture.player()).rows(before, after));
+        return fixture.messageTexts();
+    }
+
+    private static ItemStack book(final Holder<Enchantment> enchantment, final int level) {
+        return bookOffer(enchantment, level).getFirst().getResult();
+    }
+
+    private static MerchantOffer offer(final ItemStack result, final Item cost, final int count) {
+        return new MerchantOffer(new ItemCost(cost, count), result, 1, 1, 0);
+    }
+
+    private static MerchantOffer offer(
+            final ItemStack result,
+            final Item cost,
+            final int count,
+            final Item extra,
+            final int extraCount) {
+        return new MerchantOffer(
+                new ItemCost(cost, count),
+                java.util.Optional.of(new ItemCost(extra, extraCount)),
+                result,
+                1,
+                1,
+                0);
     }
 
     @ServerGameTest(maxTicks = 40)
@@ -1656,7 +1616,6 @@ public final class SmartTradesGameTests {
                         List.of(
                                 "smarttrades",
                                 "smarttrades help",
-                                "smarttrades reroll",
                                 "smarttrades filter list",
                                 "smarttrades filter clear",
                                 "smarttrades config",

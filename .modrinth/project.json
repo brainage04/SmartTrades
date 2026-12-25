@@ -1,7 +1,5 @@
 {
   "title": "SmartTrades",
-  "client_side": "optional",
-  "server_side": "required",
   "categories": [
     "game-mechanics"
   ],

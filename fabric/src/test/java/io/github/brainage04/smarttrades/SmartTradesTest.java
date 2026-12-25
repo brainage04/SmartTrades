@@ -45,11 +45,13 @@ class SmartTradesTest {
                 new TradeFilter(
                         BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK),
                         Optional.of(Identifier.withDefaultNamespace("mending")));
+        assertTrue(filters.firstHint(player));
         assertTrue(filters.introduce(player));
         assertTrue(filters.remove(player, mendingBook).changed());
 
         final PlayerTradeFilters restored = new PlayerTradeFilters();
         restored.load(file);
+        assertFalse(restored.firstHint(player));
         assertFalse(restored.introduce(player));
         assertFalse(restored.remove(player, mendingBook).changed());
         assertTrue(restored.remove(new UUID(0, 2), mendingBook).changed());

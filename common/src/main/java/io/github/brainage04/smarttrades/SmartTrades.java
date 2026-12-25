@@ -27,14 +27,6 @@ public final class SmartTrades {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
     static final ModFeedback FEEDBACK = ModFeedback.create(MOD_NAME);
 
-    public static final int REROLL_BUTTON_X = 5;
-    public static final int FILTER_BUTTON_X = 105;
-    public static final int CONTROL_BUTTON_WIDTH = 96;
-    public static final int CONTROL_BUTTON_HEIGHT = 20;
-
-    /** Between the trading screen and the buttons below it. */
-    public static final int CONTROL_BUTTON_GAP = 4;
-
     private SmartTrades() {}
 
     public static Identifier of(final String path) {
@@ -67,8 +59,8 @@ public final class SmartTrades {
                 new ServerModHelpEntry(
                         MOD_ID,
                         MOD_NAME,
-                        "Raises new villager enchantments to their maximum level, and rerolls"
-                                + " untraded villagers unless they offer a trade you protect.",
+                        "Villagers sell enchantments at their highest level. Sneak + right-click a"
+                                + " villager with an emerald to reroll its trades.",
                         "/smarttrades help",
                         "/smarttrades config"));
         LOGGER.info("{} initialized.", MOD_NAME);

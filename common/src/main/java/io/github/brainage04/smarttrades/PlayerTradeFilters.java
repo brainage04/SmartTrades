@@ -161,6 +161,16 @@ public final class PlayerTradeFilters {
                 .toList();
     }
 
+    synchronized boolean firstHint(final UUID player) {
+        final PlayerFilters filters = this.store.getOrCreate(player);
+        if (filters.hinted) {
+            return false;
+        }
+        filters.hinted = true;
+        this.save();
+        return true;
+    }
+
     synchronized boolean introduce(final UUID player) {
         final PlayerFilters filters = this.store.getOrCreate(player);
         if (filters.introduced) {
@@ -232,6 +242,7 @@ public final class PlayerTradeFilters {
     static final class PlayerFilters {
         private List<StoredFilter> filters = new ArrayList<>();
         private Set<String> removedDefaults = new LinkedHashSet<>();
+        private boolean hinted;
         private boolean introduced;
 
         List<StoredFilter> filters() {

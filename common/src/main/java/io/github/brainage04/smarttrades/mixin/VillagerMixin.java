@@ -33,9 +33,9 @@ public abstract class VillagerMixin implements IVillagerTradeReroller {
     }
 
     @Inject(method = "startTrading", at = @At("TAIL"))
-    private void startTrading$introduce(final Player player, final CallbackInfo ci) {
+    private void startTrading$tail(final Player player, final CallbackInfo ci) {
         if (player instanceof ServerPlayer serverPlayer) {
-            TradeRerollService.introduce(serverPlayer);
+            TradeRerollService.hint(serverPlayer, (Villager) (Object) this);
         }
     }
 

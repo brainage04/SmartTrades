@@ -10,7 +10,6 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import java.util.List;
-import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -68,11 +67,6 @@ public final class SmartTradesShowcase {
     private static final int OFFER_RESULT_X = 81;
     private static final int FIRST_OFFER_Y = 28;
     private static final int OFFER_SPACING = 20;
-    private static final int CONTROLS_Y =
-            MERCHANT_HEIGHT
-                    + SmartTrades.CONTROL_BUTTON_GAP
-                    + SmartTrades.CONTROL_BUTTON_HEIGHT / 2;
-
     private static final int READ_TICKS = 25;
     private static final int LIST_TICKS = 50;
     private static final int SETTINGS_TICKS = 60;
@@ -167,6 +161,7 @@ public final class SmartTradesShowcase {
         final long twoBooks = server.computeOnServer(SmartTradesShowcase::seedOfTwoBooks);
 
         firstTrade(context, server, thorns);
+        firstReroll(context);
         showTrade(
                 context,
                 server,
@@ -219,8 +214,6 @@ public final class SmartTradesShowcase {
         protectedFromTheStart(context, server, mending);
         offTheList(context);
         notPossible(context, server);
-        buttonsBlocked(context, server, mending);
-        buttonsReroll(context, server);
         settings(context, server);
     }
 
@@ -270,7 +263,7 @@ public final class SmartTradesShowcase {
         closeTrades(context);
     }
 
-    /** The list goes to a player once, so this is the film's first villager. */
+    /** The hint goes to a player once, so this is the film's first villager. */
     private static void firstTrade(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -279,19 +272,29 @@ public final class SmartTradesShowcase {
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         roll(server, seed);
         final String id = "smarttrades.first_trade";
-        startStage(
-                context,
-                id,
-                "Your first trade",
-                "Chat shows your keep list, and a click changes it");
+        startStage(context, id, "Your first trade", "Chat says how to reroll it");
         ClientGameTestStages.allowHiddenChange(
                 context,
                 "config " + PlayerTradeFilters.FILE_NAME,
-                "the mod notes that this player has seen the list");
+                "the mod notes that this player has seen the hint");
         openTrades(context);
         ClientGameTestStages.hold(context, SCREEN_TICKS);
         closeTrades(context);
-        ClientGameTestCommands.awaitChat(context, "Your keep list.", "Mending");
+        ClientGameTestCommands.awaitChat(context, "To reroll these trades");
+        ClientGameTestStages.hold(context, LIST_TICKS);
+        endStage(context, id);
+    }
+
+    /** Goes on where the first scene ended. The list goes to a player once too. */
+    private static void firstReroll(final ClientGameTestContext context) {
+        final String id = "smarttrades.first_reroll";
+        startStage(
+                context,
+                id,
+                "Your first reroll",
+                "Chat shows your keep list, and a click changes it");
+        reroll(context);
+        ClientGameTestCommands.awaitChat(context, "Your keep list.", "Mending", CHANGED);
         openChat(context);
         ClientGameTestStages.hold(context, LIST_TICKS);
         ClientGameTestMouse.click(
@@ -303,11 +306,18 @@ public final class SmartTradesShowcase {
                                         && command.equals("/smarttrades filter ")),
                 InputConstants.MOUSE_BUTTON_LEFT);
         // No novice sells a clock, so this entry stops no reroll of the film.
-        context.getInput().typeChars("add minecraft:clock");
+        type(context, "add minecraft:clock");
         ClientGameTestStages.hold(context, COMMAND_TICKS);
         context.getInput().pressKey(InputConstants.KEY_RETURN);
         ClientGameTestCommands.awaitChat(context, "Clock is now on your keep list.");
         endStage(context, id);
+    }
+
+    private static void type(final ClientGameTestContext context, final String text) {
+        for (final char character : text.toCharArray()) {
+            context.getInput().typeChars(String.valueOf(character));
+            context.waitTick();
+        }
     }
 
     /** The same smith and the same roll as in the scene before, now with the price for it. */
@@ -571,50 +581,6 @@ public final class SmartTradesShowcase {
                 });
     }
 
-    /** The trading screen stays open into the next stage. */
-    private static void buttonsBlocked(
-            final ClientGameTestContext context,
-            final TestDedicatedServerContext server,
-            final long seed) {
-        server.runOnServer(
-                s ->
-                        PlayerTradeFilters.shared()
-                                .add(
-                                        player(s),
-                                        new TradeFilter(
-                                                TradeFilter.ENCHANTED_BOOK,
-                                                Optional.of(Enchantments.MENDING.identifier()))));
-        arrive(context, server, VillagerProfession.LIBRARIAN, 1);
-        roll(server, seed);
-        final String id = "smarttrades.button_blocked";
-        startStage(
-                context, id, "Reroll trades button, trade on your list", "The Mending book stays");
-        openTrades(context);
-        ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
-        ClientGameTestCommands.awaitChat(context, KEPT);
-        endStage(context, id);
-    }
-
-    private static void buttonsReroll(
-            final ClientGameTestContext context, final TestDedicatedServerContext server) {
-        final int offer = enchantedOffer(context);
-        final String id = "smarttrades.button_reroll";
-        startStage(
-                context,
-                id,
-                "Toggle filter, then Reroll trades",
-                "The book leaves your list, and chat shows the new trades");
-        ClientGameTestMouse.click(
-                context, offerResult(context, offer), InputConstants.MOUSE_BUTTON_LEFT);
-        ClientGameTestMouse.click(context, filterButton(context), InputConstants.MOUSE_BUTTON_LEFT);
-        ClientGameTestCommands.awaitChat(context, " is no longer on your keep list.");
-        ClientGameTestMouse.click(context, rerollButton(context), InputConstants.MOUSE_BUTTON_LEFT);
-        ClientGameTestCommands.awaitChat(context, CHANGED);
-        ClientGameTestMouse.glideTo(context, offerResult(context, 0));
-        closeTrades(context);
-        endStage(context, id);
-    }
-
     private static void maximumLevels(final TestDedicatedServerContext server) {
         server.runOnServer(
                 s -> {
@@ -833,20 +799,6 @@ public final class SmartTradesShowcase {
 
     private static Vec2 offerResult(final ClientGameTestContext context, final int offer) {
         return screenPoint(context, OFFER_RESULT_X, FIRST_OFFER_Y + offer * OFFER_SPACING);
-    }
-
-    private static Vec2 rerollButton(final ClientGameTestContext context) {
-        return screenPoint(
-                context,
-                SmartTrades.REROLL_BUTTON_X + SmartTrades.CONTROL_BUTTON_WIDTH / 2,
-                CONTROLS_Y);
-    }
-
-    private static Vec2 filterButton(final ClientGameTestContext context) {
-        return screenPoint(
-                context,
-                SmartTrades.FILTER_BUTTON_X + SmartTrades.CONTROL_BUTTON_WIDTH / 2,
-                CONTROLS_Y);
     }
 
     private static void startStage(

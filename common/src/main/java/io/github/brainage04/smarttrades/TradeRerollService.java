@@ -9,14 +9,12 @@ import java.util.WeakHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -87,34 +85,6 @@ public final class TradeRerollService {
         return player.level().getServer().getTickCount();
     }
 
-    public static int rerollTradingVillager(final ServerPlayer player) {
-        // AbstractVillager.stillValid (AbstractVillager.java:305) keeps the trading screen open
-        // out to the entity interaction range plus 4 blocks, Container.DEFAULT_DISTANCE_BUFFER.
-        final double tradingRange =
-                player.entityInteractionRange() + Container.DEFAULT_DISTANCE_BUFFER;
-        final Optional<Villager> villager =
-                player
-                        .level()
-                        .getEntitiesOfClass(
-                                Villager.class,
-                                player.getBoundingBox().inflate(tradingRange),
-                                candidate -> candidate.stillValid(player))
-                        .stream()
-                        .findFirst();
-        if (villager.isEmpty()) {
-            SmartTrades.FEEDBACK.error(
-                    player,
-                    Component.translatableWithFallback(
-                            "smarttrades.reroll.open_screen", "Open a villager's trades first."));
-            return 0;
-        }
-        if (isCoolingDown(player) || !reroll(player, villager.get(), true)) {
-            return 0;
-        }
-        pause(player, null);
-        return 1;
-    }
-
     static boolean isCoolingDown(final ServerPlayer player) {
         final Pause pause = PAUSES.get(player);
         return pause != null && pause.refused() == null && tick(player) < pause.endTick();
@@ -123,7 +93,12 @@ public final class TradeRerollService {
     /** Rerolls when nothing stands against it. With {@code announce} the player is told either. */
     public static boolean reroll(
             final ServerPlayer player, final Villager villager, final boolean announce) {
-        final Component denial = eligibilityFailure(player, villager);
+        final Component denial =
+                villager.getTradingPlayer() == null
+                        ? cannotReroll(villager)
+                        : Component.translatableWithFallback(
+                                "smarttrades.reroll.busy",
+                                "Not rerolled: someone else is trading here.");
         if (denial != null) {
             if (announce) {
                 SmartTrades.FEEDBACK.error(player, denial);
@@ -162,27 +137,29 @@ public final class TradeRerollService {
 
         final List<MerchantOffer> before = List.copyOf(offers);
         ((IVillagerTradeReroller) villager).smarttrades$rerollTrades(player.level());
-        if (player.containerMenu instanceof MerchantMenu menu
-                && villager.getTradingPlayer() == player) {
-            menu.getSlot(0).setChanged();
-            player.sendMerchantOffers(
-                    menu.containerId,
-                    villager.getOffers(),
-                    villager.getVillagerData().level(),
-                    villager.getVillagerXp(),
-                    villager.showProgressBar(),
-                    villager.canRestock());
-            menu.broadcastChanges();
-        }
         if (announce) {
             SmartTrades.FEEDBACK.rows(
-                    player,
-                    new RerollAnswer(player.registryAccess()).rows(before, villager.getOffers()));
+                    player, new RerollAnswer(player).rows(before, villager.getOffers()));
         }
         return true;
     }
 
-    public static void introduce(final ServerPlayer player) {
+    /** Tells a player once how to reroll, at the first trades that they could reroll. */
+    public static void hint(final ServerPlayer player, final Villager villager) {
+        if (cannotReroll(villager) == null
+                && PlayerTradeFilters.shared().firstHint(player.getUUID())) {
+            SmartTrades.FEEDBACK.rows(
+                    player,
+                    AnswerRows.create()
+                            .text(
+                                    Component.translatableWithFallback(
+                                            "smarttrades.hint",
+                                            "To reroll these trades, sneak and right-click\nthe villager with an emerald.")));
+        }
+    }
+
+    /** Shows a player once what a reroll stops at. */
+    private static void introduce(final ServerPlayer player) {
         final PlayerTradeFilters filters = PlayerTradeFilters.shared();
         final List<Identifier> defaults = filters.defaults(player);
         if (defaults.isEmpty() || !filters.introduce(player.getUUID())) {
@@ -203,12 +180,7 @@ public final class TradeRerollService {
                                         "/smarttrades filter ")));
     }
 
-    private static Component eligibilityFailure(
-            final ServerPlayer player, final Villager villager) {
-        if (villager.getTradingPlayer() != null && villager.getTradingPlayer() != player) {
-            return Component.translatableWithFallback(
-                    "smarttrades.reroll.busy", "Not rerolled: someone else is trading here.");
-        }
+    private static @Nullable Component cannotReroll(final Villager villager) {
         if (villager.isBaby()) {
             return Component.translatableWithFallback(
                     "smarttrades.reroll.baby", "Not rerolled: baby villagers have no trades.");
