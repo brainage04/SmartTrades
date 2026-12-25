@@ -10,10 +10,12 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.FunctionCommand;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,6 +25,15 @@ import net.minecraft.world.level.block.entity.CommandBlockEntity;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class SmartTradesClientGameTest implements FabricClientGameTest {
+    /** The scaled width of a 1920x1080 window at GUI scale 3. */
+    private static final int GUI_WIDTH = 640;
+
+    /**
+     * The lowest chat line is as high as the armour bar. The hotbar is 182 wide and centred
+     * (Hud.java:575), and chat starts at 4 (ChatComponent.java:162).
+     */
+    private static final int LAST_CHAT_LINE_WIDTH = (GUI_WIDTH - 182) / 2 - 4;
+
     private static void checkConfigAccess(final MinecraftServer server) {
         server.getWorldData().setAllowCommands(false);
         final ServerPlayer owner = server.getPlayerList().getPlayers().getFirst();
@@ -91,6 +102,39 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                     world.getServer()
                             .computeOnServer(server -> ChatFit.answer(server, "smarttrades help"));
             context.runOnClient(_ -> ChatFit.check(help));
+            context.runOnClient(SmartTradesClientGameTest::checkWidths);
+        }
+    }
+
+    private static void checkWidths(final Minecraft client) {
+        for (char letter = ' '; letter <= '~'; letter++) {
+            final String text = String.valueOf(letter);
+            if (RerollAnswer.width(text) < client.font.width(text)) {
+                throw new AssertionError(
+                        "The reroll answer takes this letter for narrower: " + text);
+            }
+        }
+        if (RerollAnswer.width("\u2192") < client.font.width("\u2192")) {
+            throw new AssertionError("The reroll answer takes the arrow for narrower than it is");
+        }
+        final int longestName =
+                client.level
+                        .registryAccess()
+                        .lookupOrThrow(Registries.ENCHANTMENT)
+                        .listElements()
+                        .mapToInt(
+                                enchantment -> client.font.width(enchantment.value().description()))
+                        .max()
+                        .orElseThrow();
+        for (final int width :
+                List.of(
+                        client.font.width("[Take it off the list]"),
+                        client.font.width("Change it: /smarttrades filter"),
+                        client.font.width("[Keep ]") + longestName)) {
+            if (width > LAST_CHAT_LINE_WIDTH) {
+                throw new AssertionError(
+                        "The armour bar hides the end of a line " + width + " wide");
+            }
         }
     }
 

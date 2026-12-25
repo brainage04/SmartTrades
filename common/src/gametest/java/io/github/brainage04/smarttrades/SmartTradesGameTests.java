@@ -509,6 +509,18 @@ public final class SmartTradesGameTests {
             TradeRerollService.reroll(clearer.player(), novice, false);
             helper.assertTrue(
                     clearer.messages().isEmpty(), "An empty keep list needs no introduction");
+            final SmartTradesConfig config = SmartTradesConfigManager.config();
+            final List<String> configured = config.defaultProtectedEnchantments();
+            config.setDefaultProtectedEnchantments(List.of("minecraft:knockback"));
+            try {
+                novice.setOffers(paperOffer());
+                TradeRerollService.reroll(clearer.player(), novice, false);
+            } finally {
+                config.setDefaultProtectedEnchantments(configured);
+            }
+            helper.assertTrue(
+                    toldWith(clearer, "smarttrades.intro"),
+                    "The introduction must wait until the list holds something");
         }
         helper.succeed();
     }
@@ -1129,12 +1141,16 @@ public final class SmartTradesGameTests {
                                 ? said.startsWith("[SmartTrades] " + answer)
                                 : said.equals("[SmartTrades] " + answer),
                 "Expected the answer '" + answer + "', got: " + said);
-        if (!answer.equals("New trades:")) {
+        // CommandAnswers knows no row whose value is grey before an arrow.
+        if (answer.equals("New trades:")) {
+            assertPalette(helper, fixture);
+        } else {
             helper.assertValueEqual(
                     CommandAnswers.unsharedLines(fixture.messages()),
                     List.of(),
                     "lines in odd colours");
         }
+        helper.assertValueEqual(fixture.clicks(), 0, "clicks without a command");
         helper.assertFalse(
                 fixture.player().containerMenu instanceof MerchantMenu,
                 "A sneak-click with an emerald opened the trades: " + answer);
@@ -1347,6 +1363,7 @@ public final class SmartTradesGameTests {
             final String expected) {
         final List<String> lines = answer(fixture, List.of(before), List.of(after));
         helper.assertValueEqual(lines.get(1), "Trade 1/1: " + expected, "the change");
+        assertPalette(helper, fixture);
         // Up to the last arrow of each part everything is old and grey, and what follows is new.
         final StringBuilder white = new StringBuilder();
         fixture.messages()
@@ -1367,6 +1384,21 @@ public final class SmartTradesGameTests {
                                 && expected.endsWith(
                                         white.substring(white.toString().lastIndexOf("for ") + 4)),
                 "The new side must be white: " + white);
+    }
+
+    private static void assertPalette(final GameTestHelper helper, final GameTestPlayer fixture) {
+        final List<TextColor> palette =
+                List.of(
+                        TextColor.fromLegacyFormat(ChatFormatting.GRAY),
+                        TextColor.fromLegacyFormat(ChatFormatting.WHITE),
+                        TextColor.fromLegacyFormat(ChatFormatting.AQUA));
+        for (final Component message : fixture.messages()) {
+            for (final Component part : message.toFlatList()) {
+                helper.assertTrue(
+                        part.getString().isBlank() || palette.contains(part.getStyle().getColor()),
+                        "A part in another colour: " + part);
+            }
+        }
     }
 
     private static List<String> answer(

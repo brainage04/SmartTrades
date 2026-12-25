@@ -31,14 +31,18 @@ final class RerollAnswer {
     private static final String ARROW = "\u2192 ";
     private static final String FOR = "for ";
 
-    /** The chat's default width in pixels (ChatComponent.java:416-420). */
+    /**
+     * The chat's default width in pixels (ChatComponent.java:416-420). The server has neither the
+     * client's chat nor its font.
+     */
     private static final int CHAT_WIDTH = 320;
 
     /**
-     * The letters of the game's font that take fewer than 6 pixels, each at the index of its width.
+     * The letters of the game's font that are not 6 pixels wide, each at the index of its width.
+     * SmartTradesClientGameTest compares them with the client's own.
      */
-    private static final List<String> NARROW_LETTERS =
-            List.of("", "", "!,.:;i|", "'l", " It()[]", "fk");
+    private static final List<String> LETTERS_BY_WIDTH =
+            List.of("", "", "!,.:;i|'", "l`", " It()[]\"*{}", "fk<>", "", "@~");
 
     private static final int LETTER_WIDTH = 6;
     private static final int OTHER_WIDTH = 9;
@@ -254,7 +258,10 @@ final class RerollAnswer {
         return Component.empty().append(in(ChatFormatting.GRAY, Component.literal(ARROW)));
     }
 
-    /** The game starts a line that it wraps with a space, so a long one is broken here. */
+    /**
+     * The game starts a line that it wraps with a space (ComponentRenderUtils.java:18,33), so a
+     * long one is broken here.
+     */
     private static Component inLines(final Component name, final List<List<Component>> parts) {
         final MutableComponent text = Component.empty();
         int width = width(name.getString() + ":");
@@ -280,14 +287,14 @@ final class RerollAnswer {
         return width(" " + text.getString());
     }
 
-    /** At least the width in the game's own font. */
-    private static int width(final String text) {
+    /** At least the width that the client's font gives the text. */
+    static int width(final String text) {
         return text.chars().map(RerollAnswer::width).sum();
     }
 
     private static int width(final int character) {
-        for (int width = 0; width < NARROW_LETTERS.size(); width++) {
-            if (NARROW_LETTERS.get(width).indexOf(character) >= 0) {
+        for (int width = 0; width < LETTERS_BY_WIDTH.size(); width++) {
+            if (LETTERS_BY_WIDTH.get(width).indexOf(character) >= 0) {
                 return width;
             }
         }
