@@ -69,6 +69,7 @@ public final class SmartTradesShowcase {
 
     private static final int READ_TICKS = 25;
     private static final int LIST_STEP_TICKS = 18;
+    private static final int LIST_STEP_BACK_TICKS = 15;
     private static final int COMMAND_TICKS = 14;
     private static final int SCREEN_TICKS = 8;
     private static final int LOAD_TIMEOUT_TICKS = 2400;
@@ -275,9 +276,10 @@ public final class SmartTradesShowcase {
         closeTrades(context);
         ClientGameTestCommands.awaitChat(context, "Here are the enchantments");
         ClientGameTestCommands.awaitChat(context, "Mending");
-        // The list takes a while to read, and a film may not stand still for that long.
-        context.getInput().holdKeyFor(options -> options.keyLeft, LIST_STEP_TICKS);
+        // The list takes a while to read, and a film may not stand still for that long. To the left
+        // the next chunk begins, whose new neighbours would load on camera.
         context.getInput().holdKeyFor(options -> options.keyRight, LIST_STEP_TICKS);
+        context.getInput().holdKeyFor(options -> options.keyLeft, LIST_STEP_BACK_TICKS);
         endStage(context, id);
     }
 
