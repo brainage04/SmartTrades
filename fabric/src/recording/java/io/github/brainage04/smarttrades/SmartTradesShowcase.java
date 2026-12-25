@@ -309,7 +309,6 @@ public final class SmartTradesShowcase {
             final TestDedicatedServerContext server,
             final long seed) {
         final int vanillaPrice = server.computeOnServer(SmartTradesShowcase::enchantedPrice);
-        maximumLevels(server);
         arrive(context, server, VillagerProfession.WEAPONSMITH, 5);
         final String id = "smarttrades.prices_on";
         startStage(

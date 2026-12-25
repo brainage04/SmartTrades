@@ -235,12 +235,11 @@ public final class SmartTradesCommands {
         final List<Identifier> defaults = PlayerTradeFilters.shared().defaults(player);
         final AnswerRows rows = AnswerRows.create();
         if (!defaults.isEmpty()) {
-            rows.row(
-                    AnswerRows.Cell.of(
+            rows.heading(
                             Component.translatableWithFallback(
                                     "smarttrades.filter.defaults",
-                                    "Books kept at their highest level"),
-                            TradeFilter.enchantmentNames(source.registryAccess(), defaults)));
+                                    "Books kept at their highest level:"))
+                    .names(TradeFilter.enchantmentNames(source.registryAccess(), defaults));
         }
         if (!filters.isEmpty()) {
             rows.heading(

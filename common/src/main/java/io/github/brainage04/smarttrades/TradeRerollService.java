@@ -176,7 +176,8 @@ public final class TradeRerollService {
         }
         if (announce) {
             SmartTrades.FEEDBACK.rows(
-                    player, RerollAnswer.of(player.registryAccess(), before, villager.getOffers()));
+                    player,
+                    new RerollAnswer(player.registryAccess()).rows(before, villager.getOffers()));
         }
         return true;
     }
@@ -194,7 +195,7 @@ public final class TradeRerollService {
                                 Component.translatableWithFallback(
                                         "smarttrades.intro",
                                         "Your keep list. These books stop a reroll:"))
-                        .text(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
+                        .names(TradeFilter.enchantmentNames(player.registryAccess(), defaults))
                         .row(
                                 AnswerRows.Cell.link(
                                         Component.translatableWithFallback(

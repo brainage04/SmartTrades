@@ -9,6 +9,7 @@ import io.github.brainage04.brainagelib.feedback.ModFeedback;
 import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
+import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -65,16 +66,12 @@ final class SmartTradesConfigCommand {
         for (final EnumSmartTradesSetting setting : settings) {
             rows.row(cell(setting));
         }
-        rows.row(
-                AnswerRows.Cell.of(
+        final List<Identifier> kept =
+                config.defaultProtectedEnchantments().stream().map(Identifier::parse).toList();
+        rows.heading(
                         Component.translatableWithFallback(
-                                "config.smarttrades.default_protected_enchantments",
-                                "Default Keep List"),
-                        TradeFilter.enchantmentNames(
-                                source.registryAccess(),
-                                config.defaultProtectedEnchantments().stream()
-                                        .map(Identifier::parse)
-                                        .toList())));
+                                "smarttrades.config.default_keep_list", "Default Keep List:"))
+                .names(TradeFilter.enchantmentNames(source.registryAccess(), kept));
         feedback.rows(source, rows);
         return settings.length + 1;
     }

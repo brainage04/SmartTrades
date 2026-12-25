@@ -8,7 +8,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
@@ -78,7 +77,7 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
     }
 
     static Component bookName(final Component enchantment) {
-        return Component.translatableWithFallback("smarttrades.trade.book", "%s book", enchantment);
+        return Component.translatableWithFallback("smarttrades.trade.book", "%s Book", enchantment);
     }
 
     static Component enchantmentName(final HolderLookup.Provider registries, final Identifier id) {
@@ -89,13 +88,9 @@ public record TradeFilter(Identifier item, Optional<Identifier> enchantment) {
                 .orElseGet(() -> Component.literal(id.toString()));
     }
 
-    /** The game's own separator is grey, and a list has the colour of its line. */
-    static Component enchantmentNames(
+    static List<Component> enchantmentNames(
             final HolderLookup.Provider registries, final List<Identifier> ids) {
-        return ComponentUtils.formatList(
-                ids,
-                Component.literal(ComponentUtils.DEFAULT_SEPARATOR_TEXT),
-                id -> enchantmentName(registries, id));
+        return ids.stream().map(id -> enchantmentName(registries, id)).toList();
     }
 
     private static Optional<Identifier> firstEnchantment(final ItemEnchantments enchantments) {

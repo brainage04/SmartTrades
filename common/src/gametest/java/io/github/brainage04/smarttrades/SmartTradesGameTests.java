@@ -1375,10 +1375,10 @@ public final class SmartTradesGameTests {
                         0);
         final List<String> texts =
                 List.of(
-                        "1 emerald for 24 Paper",
-                        "Thorns III book 20 emeralds",
-                        "Sharpness V +1 Iron Sword 47 emeralds",
-                        "10 Flint 1 emerald + 10 Gravel");
+                        "1 Emerald for 24 Paper",
+                        "Thorns III Book for 20 Emeralds",
+                        "Sharpness V +1 Iron Sword for 47 Emeralds",
+                        "10 Flint for 1 Emerald + 10 Gravel");
         final List<MerchantOffer> trades = List.of(buys, sellsBook, sellsSword, swaps);
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final ServerPlayer player = fixture.moveTo(helper, new BlockPos(1, 1, 2)).player();
@@ -1393,24 +1393,31 @@ public final class SmartTradesGameTests {
                 helper.assertTrue(
                         TradeRerollService.reroll(player, villager, true), "It must reroll");
                 final List<String> lines = fixture.messageTexts();
-                final int now = villager.getOffers().size();
+                final List<MerchantOffer> now = villager.getOffers();
                 helper.assertValueEqual(
                         lines.getFirst(), "[SmartTrades] New trades:", "the first line");
                 helper.assertValueEqual(
-                        lines.size(), 1 + Math.max(count, now), "one line for each trade");
+                        lines.size(), 1 + Math.max(count, now.size()), "one row for each trade");
                 for (int trade = 0; trade < lines.size() - 1; trade++) {
-                    final String[] sides = lines.get(trade + 1).split(" \u2192 ", -1);
-                    helper.assertValueEqual(sides.length, 2, "the sides of " + lines);
-                    helper.assertValueEqual(
-                            sides[0],
-                            trade < count ? texts.get(trade) : "nothing",
-                            "what the trade was");
-                    // A roll can come out as the trade it replaces.
-                    helper.assertTrue(
-                            trade < now
-                                    ? sides[1].contains("emerald") || sides[1].equals("the same")
-                                    : sides[1].equals("nothing"),
-                            "What the trade is now must have its price: " + lines);
+                    final String row = lines.get(trade + 1);
+                    if (trade >= count) {
+                        helper.assertTrue(
+                                row.matches("New trade! .+ for .+"),
+                                "A trade that replaces nothing is a new one: " + row);
+                    } else if (trade >= now.size()) {
+                        helper.assertValueEqual(row, "Gone: " + texts.get(trade), "a lost trade");
+                    } else {
+                        // The new side stands below when both do not fit one line.
+                        final String[] sides = row.split("[ \n]\u2192 ", -1);
+                        helper.assertValueEqual(sides.length, 2, "the sides of " + row);
+                        helper.assertTrue(
+                                row.contains("\n") || row.length() <= 53,
+                                "The chat would wrap this line: " + row);
+                        helper.assertValueEqual(sides[0], texts.get(trade), "what it was");
+                        helper.assertTrue(
+                                sides[1].matches(".*Emerald.* for .+|.+ for .*Emerald.*"),
+                                "What it is now must have its price: " + row);
+                    }
                 }
                 helper.assertValueEqual(
                         CommandAnswers.unsharedLines(fixture.messages()),
@@ -1418,14 +1425,6 @@ public final class SmartTradesGameTests {
                         "lines in odd colours");
                 helper.assertValueEqual(fixture.clicks(), 0, "clicks without a command");
                 villager.discard();
-            }
-
-            final RerollAnswer answer = new RerollAnswer(level.registryAccess());
-            for (final MerchantOffer trade : trades) {
-                helper.assertValueEqual(
-                        answer.trade(trade.copy(), trade).getString(),
-                        "the same",
-                        "a trade that a reroll gave again");
             }
 
             final Villager villager =
@@ -1581,7 +1580,7 @@ public final class SmartTradesGameTests {
             for (final String command : List.of("config", "config status", "config reload")) {
                 final String answer = answer(helper, fixture, typed, command, settings);
                 helper.assertTrue(
-                        answer.contains("Default Keep List: Mending, "),
+                        answer.contains("Default Keep List:\nMending, "),
                         "The list must show names: " + answer);
             }
             answer(helper, fixture, typed, "help", 1);
@@ -1594,7 +1593,7 @@ public final class SmartTradesGameTests {
                             "filter list",
                             PlayerTradeFilters.shared().defaults(fixture.player()).size() + 1);
             helper.assertTrue(
-                    list.contains("Books kept at their highest level: ")
+                    list.contains("Books kept at their highest level:\nMending, ")
                             && list.contains("Trades you added (1):")
                             && list.contains("- Paper"),
                     "The list must hold the defaults and the player's own trades: " + list);
@@ -1606,7 +1605,7 @@ public final class SmartTradesGameTests {
             try {
                 final String missing = answer(helper, fixture, typed, "config", settings);
                 helper.assertTrue(
-                        missing.endsWith(": smarttrades:missing"),
+                        missing.endsWith("\nsmarttrades:missing"),
                         "An enchantment without a name must show its ID once: " + missing);
             } finally {
                 config.setDefaultProtectedEnchantments(configured);
