@@ -281,8 +281,8 @@ public final class SmartTradesShowcase {
         openTrades(context);
         ClientGameTestStages.hold(context, SCREEN_TICKS);
         closeTrades(context);
+        // The hint stays in the chat for the whole next scene.
         ClientGameTestCommands.awaitChat(context, "To reroll these trades");
-        ClientGameTestStages.hold(context, LIST_TICKS);
         endStage(context, id);
     }
 
