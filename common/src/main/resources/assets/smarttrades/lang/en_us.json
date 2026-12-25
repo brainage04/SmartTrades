@@ -2,7 +2,7 @@
 	"config.smarttrades.max_enchanted_book_trades": "Max Enchanted Book Trades",
 	"config.smarttrades.max_enchanted_item_trades": "Max Enchanted Item Trades",
 	"config.smarttrades.raise_enchanted_item_prices": "Raise Enchanted Item Prices",
-	"config.smarttrades.default_protected_enchantments": "Default Protected Enchantments",
+	"config.smarttrades.default_protected_enchantments": "Default Keep List",
 	"smarttrades.button.reroll": "Reroll trades",
 	"smarttrades.button.filter": "Toggle filter",
 	"smarttrades.reroll.open_screen": "Open a villager's trades first.",

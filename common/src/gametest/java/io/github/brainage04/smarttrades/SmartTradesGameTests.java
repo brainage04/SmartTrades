@@ -1581,8 +1581,8 @@ public final class SmartTradesGameTests {
             for (final String command : List.of("config", "config status", "config reload")) {
                 final String answer = answer(helper, fixture, typed, command, settings);
                 helper.assertTrue(
-                        answer.contains("Mending (minecraft:mending)"),
-                        "An ID must follow its name: " + answer);
+                        answer.contains("Default Keep List: Mending, "),
+                        "The list must show names: " + answer);
             }
             answer(helper, fixture, typed, "help", 1);
             command(fixture.player(), "filter add minecraft:paper");

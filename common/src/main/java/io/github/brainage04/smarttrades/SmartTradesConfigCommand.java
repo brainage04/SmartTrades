@@ -11,6 +11,7 @@ import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 final class SmartTradesConfigCommand {
     private static final String STATUS = "status";
@@ -68,9 +69,12 @@ final class SmartTradesConfigCommand {
                 AnswerRows.Cell.of(
                         Component.translatableWithFallback(
                                 "config.smarttrades.default_protected_enchantments",
-                                "Default Protected Enchantments"),
-                        TradeFilter.namesAndIds(
-                                source.registryAccess(), config.defaultProtectedEnchantments())));
+                                "Default Keep List"),
+                        TradeFilter.enchantmentNames(
+                                source.registryAccess(),
+                                config.defaultProtectedEnchantments().stream()
+                                        .map(Identifier::parse)
+                                        .toList())));
         feedback.rows(source, rows);
         return settings.length + 1;
     }

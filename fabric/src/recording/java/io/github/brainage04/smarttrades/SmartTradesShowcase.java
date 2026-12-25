@@ -518,6 +518,11 @@ public final class SmartTradesShowcase {
 
     private static void closeScreen(final ClientGameTestContext context) {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitTick();
+        // The first press closes only the list of completions when there is one.
+        if (context.computeOnClient(client -> client.gui.screen() != null)) {
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        }
         context.waitFor(client -> client.gui.screen() == null, TIMEOUT_TICKS);
     }
 
