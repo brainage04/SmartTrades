@@ -518,10 +518,7 @@ public final class SmartTradesShowcase {
         arrive(context, server, VillagerProfession.LIBRARIAN, 1);
         final String id = "smarttrades.settings";
         startStage(context, id, "Server settings", "Operators read and change them in chat");
-        ClientGameTestStages.hold(
-                () ->
-                        ClientGameTestCommands.typeCommand(
-                                context, "smarttrades config", COMMAND_TICKS));
+        typeCommand(context, "smarttrades config");
         ClientGameTestCommands.awaitChat(context, "Raise Enchanted Item Prices: Off");
         openChat(context);
         ClientGameTestStages.hold(context, SETTINGS_TICKS);
@@ -757,8 +754,7 @@ public final class SmartTradesShowcase {
 
     /** The typed command stays up long enough to read. */
     private static void typeCommand(final ClientGameTestContext context, final String command) {
-        ClientGameTestStages.hold(
-                () -> ClientGameTestCommands.typeCommand(context, command, COMMAND_TICKS));
+        ClientGameTestStages.hold(() -> ClientGameTestCommands.typeCommand(context, command));
     }
 
     private static void openTrades(final ClientGameTestContext context) {
