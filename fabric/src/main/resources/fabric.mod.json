@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${mod_version}",
+	"name": "${mod_name}",
+	"description": "Max level enchants and rerolls for villager trades",
+	"authors": [
+		"brainage04"
+	],
+	"contact": {
+		"homepage": "https://github.com/brainage04/SmartTrades",
+		"sources": "https://github.com/brainage04/SmartTrades",
+		"issues": "https://github.com/brainage04/SmartTrades/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/smarttrades/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.brainage04.smarttrades.fabric.SmartTradesFabric"
+		]
+	},
+	"mixins": [
+		"smarttrades.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=${java_version}",
+		"fabric-api": "*",
+		"brainagelib": ">=${brainagelib_version} <4.0.0"
+	}
+}

@@ -1,0 +1,1 @@
+RAW_ID | ^smarttrades:missing$ | The config test checks that an enchantment without a display name shows its ID once.

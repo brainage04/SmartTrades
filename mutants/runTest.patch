@@ -1,0 +1,13 @@
+diff --git a/common/src/main/java/io/github/brainage04/smarttrades/RerollAnswer.java b/common/src/main/java/io/github/brainage04/smarttrades/RerollAnswer.java
+index ac30ea4..74f0203 100644
+--- a/common/src/main/java/io/github/brainage04/smarttrades/RerollAnswer.java
++++ b/common/src/main/java/io/github/brainage04/smarttrades/RerollAnswer.java
+@@ -45,7 +45,7 @@ final class RerollAnswer {
+             List.of("", "", "!,.:;i|'", "l`", " It()[]\"*{}", "fk<>", "", "@~");
+ 
+     private static final int LETTER_WIDTH = 6;
+-    private static final int OTHER_WIDTH = 9;
++    private static final int OTHER_WIDTH = 5;
+ 
+     private final ServerPlayer player;
+     private final HolderLookup.RegistryLookup<Enchantment> enchantments;

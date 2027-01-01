@@ -1,0 +1,13 @@
+diff --git a/common/src/main/java/io/github/brainage04/smarttrades/PlayerTradeFilters.java b/common/src/main/java/io/github/brainage04/smarttrades/PlayerTradeFilters.java
+index aface6c..5d73154 100644
+--- a/common/src/main/java/io/github/brainage04/smarttrades/PlayerTradeFilters.java
++++ b/common/src/main/java/io/github/brainage04/smarttrades/PlayerTradeFilters.java
+@@ -242,7 +242,7 @@ public final class PlayerTradeFilters {
+     static final class PlayerFilters {
+         private List<StoredFilter> filters = new ArrayList<>();
+         private Set<String> removedDefaults = new LinkedHashSet<>();
+-        private boolean hinted;
++        private transient boolean hinted;
+         private boolean introduced;
+ 
+         List<StoredFilter> filters() {

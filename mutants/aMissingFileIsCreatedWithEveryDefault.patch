@@ -1,0 +1,13 @@
+diff --git a/common/src/main/java/io/github/brainage04/smarttrades/config/SmartTradesConfig.java b/common/src/main/java/io/github/brainage04/smarttrades/config/SmartTradesConfig.java
+index 70b7bff..ef3eea6 100644
+--- a/common/src/main/java/io/github/brainage04/smarttrades/config/SmartTradesConfig.java
++++ b/common/src/main/java/io/github/brainage04/smarttrades/config/SmartTradesConfig.java
+@@ -26,7 +26,7 @@ public final class SmartTradesConfig {
+     private volatile boolean maxEnchantedItemTrades = true;
+ 
+     @SerializedName(RAISE_ENCHANTED_ITEM_PRICES_KEY)
+-    private volatile boolean raiseEnchantedItemPrices;
++    private volatile boolean raiseEnchantedItemPrices = true;
+ 
+     @SerializedName(DEFAULT_PROTECTED_ENCHANTMENTS_KEY)
+     private volatile List<String> defaultProtectedEnchantments =

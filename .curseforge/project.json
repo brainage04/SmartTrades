@@ -1,0 +1,29 @@
+{
+  "gallery": [
+    {
+      "path": "docs/gallery/01-max-level-book.jpg",
+      "title": "Enchanted books at their highest level",
+      "description": "Enchanted books at their highest level"
+    },
+    {
+      "path": "docs/gallery/02-filter-protects-a-trade.jpg",
+      "title": "A book on your keep list stops a reroll",
+      "description": "A book on your keep list stops a reroll"
+    },
+    {
+      "path": "docs/gallery/03-reroll-with-an-emerald.jpg",
+      "title": "Sneak and right-click with an emerald to reroll",
+      "description": "Sneak and right-click with an emerald to reroll"
+    },
+    {
+      "path": "docs/gallery/04-trade-after-the-reroll.jpg",
+      "title": "The trades after the reroll",
+      "description": "The trades after the reroll"
+    },
+    {
+      "path": "docs/gallery/05-max-level-sword.jpg",
+      "title": "Enchanted gear at its highest level",
+      "description": "Enchanted gear at its highest level"
+    }
+  ]
+}
