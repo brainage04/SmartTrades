@@ -3,9 +3,11 @@ package io.github.brainage04.smarttrades;
 import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.command.ConfigCommand;
 import io.github.brainage04.brainagelib.feedback.AnswerRows;
 import io.github.brainage04.brainagelib.feedback.ModFeedback;
+import io.github.brainage04.brainagelib.platform.IServerPlatform;
 import io.github.brainage04.smarttrades.config.EnumSmartTradesSetting;
 import io.github.brainage04.smarttrades.config.SmartTradesConfig;
 import io.github.brainage04.smarttrades.config.SmartTradesConfigManager;
@@ -22,7 +24,7 @@ final class SmartTradesConfigCommand {
     static LiteralArgumentBuilder<CommandSourceStack> node() {
         final LiteralArgumentBuilder<CommandSourceStack> config =
                 literal("config")
-                        .requires(ConfigCommand::mayChangeSettings)
+                        .requires(IServerPlatform.get().settingsPermission())
                         .executes(context -> showAll(context.getSource()))
                         .then(literal(STATUS).executes(context -> showAll(context.getSource())))
                         .then(literal("reload").executes(context -> reload(context.getSource())));
@@ -55,7 +57,8 @@ final class SmartTradesConfigCommand {
                                                                         .config()))));
     }
 
-    private static int showAll(final CommandSourceStack source) {
+    private static int showAll(final CommandSourceStack source) throws CommandSyntaxException {
+        requireAllowed(source);
         return showAll(source, SmartTrades.FEEDBACK);
     }
 
@@ -73,7 +76,7 @@ final class SmartTradesConfigCommand {
                                         "config.smarttrades.default_protected_enchantments",
                                         "Default Keep List")
                                 .append(":"))
-                .names(TradeFilter.enchantmentNames(source.registryAccess(), kept));
+                .names(TradeFilter.enchantmentNames(source.getServer().registryAccess(), kept));
         feedback.rows(source, rows);
         return settings.length + 1;
     }
@@ -85,14 +88,18 @@ final class SmartTradesConfigCommand {
     }
 
     private static int showOne(
-            final CommandSourceStack source, final EnumSmartTradesSetting setting) {
+            final CommandSourceStack source, final EnumSmartTradesSetting setting)
+            throws CommandSyntaxException {
+        requireAllowed(source);
         return SmartTrades.FEEDBACK.rows(source, AnswerRows.create().row(cell(setting)));
     }
 
     private static int change(
             final CommandSourceStack source,
             final EnumSmartTradesSetting setting,
-            final boolean enabled) {
+            final boolean enabled)
+            throws CommandSyntaxException {
+        requireAllowed(source);
         setting.set(SmartTradesConfigManager.config(), enabled);
         if (!SmartTradesConfigManager.save()) {
             return SmartTrades.FEEDBACK.failure(
@@ -108,7 +115,8 @@ final class SmartTradesConfigCommand {
                 source, AnswerRows.nowOnOff(setting.displayName(), enabled), true);
     }
 
-    private static int reload(final CommandSourceStack source) {
+    private static int reload(final CommandSourceStack source) throws CommandSyntaxException {
+        requireAllowed(source);
         final boolean settingsLoaded = SmartTradesConfigManager.reload();
         if (settingsLoaded) {
             SmartTrades.FEEDBACK.success(
@@ -140,5 +148,12 @@ final class SmartTradesConfigCommand {
             return 0;
         }
         return showAll(source, nextLine);
+    }
+
+    private static void requireAllowed(final CommandSourceStack source)
+            throws CommandSyntaxException {
+        if (!ConfigCommand.mayChangeSettings(source)) {
+            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().create();
+        }
     }
 }
