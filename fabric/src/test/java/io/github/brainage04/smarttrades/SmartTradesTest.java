@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Items;
@@ -100,6 +101,22 @@ class SmartTradesTest {
         assertTrue(restored.clear(firstPlayer, List.of()).changed());
         assertFalse(restored.clear(firstPlayer, List.of()).changed());
         assertEquals(List.of(swords), restored.get(secondPlayer));
+    }
+
+    @Test
+    void aWrappedTradeRowFitsItsWholeLineBeforeBreakingAgain() {
+        final Component name = Component.literal("Trade 1/1");
+        final String first = "a".repeat(10);
+        // 156 + space + 160 pixels fills the 320 pixel line after the wrap.
+        final String second = "a".repeat(26);
+        final String third = "a".repeat(26) + "I";
+        final Component row =
+                RerollAnswer.inLines(
+                        name,
+                        List.of(
+                                List.of(Component.literal(first)),
+                                List.of(Component.literal(second), Component.literal(third))));
+        assertEquals(first + "\n" + second + " " + third, row.getString());
     }
 
     @Test
