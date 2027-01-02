@@ -3,6 +3,7 @@ package io.github.brainage04.smarttrades;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.ChatFit;
+import io.github.brainage04.brainagelib.gametest.CommandAnswers;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
 import java.util.ArrayList;
@@ -14,15 +15,18 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.FunctionCommand;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.CommandBlockEntity;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class SmartTradesClientGameTest implements FabricClientGameTest {
@@ -59,13 +63,28 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
                 FunctionCommand.modifySenderForExecution(owner.createCommandSourceStack()),
                 false,
                 "function called by owner");
-        if (!server.getCommands()
-                .getDispatcher()
-                .parse(
-                        "smarttrades config status",
-                        Commands.createCompilationContext(LevelBasedPermissionSet.OWNER))
-                .getReader()
-                .canRead()) {
+        final CommandSourceStack compilation =
+                new CommandSourceStack(
+                        CommandSource.NULL,
+                        Vec3.ZERO,
+                        Vec2.ZERO,
+                        null,
+                        LevelBasedPermissionSet.OWNER,
+                        Component.empty(),
+                        null);
+        boolean compilationRejected = false;
+        try {
+            server.getCommands()
+                    .parseBox()
+                    .parse(
+                            "smarttrades config status",
+                            ParseContext.of(server.createCommandSourceStack()))
+                    .unpack()
+                    .executeAll(compilation, (context, success, result) -> {});
+        } catch (final CommandSyntaxException expected) {
+            compilationRejected = true;
+        }
+        if (!compilationRejected) {
             throw new AssertionError("A function compiled at level 4 could use config");
         }
         checkConfig(
@@ -82,10 +101,7 @@ public final class SmartTradesClientGameTest implements FabricClientGameTest {
     private static void checkConfig(
             final CommandSourceStack source, final boolean allowed, final String role) {
         try {
-            source.getServer()
-                    .getCommands()
-                    .getDispatcher()
-                    .execute("smarttrades config status", source);
+            CommandAnswers.execute(source, "smarttrades config status");
             if (!allowed) {
                 throw new AssertionError(role + " could use config");
             }

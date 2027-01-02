@@ -9,8 +9,9 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -94,22 +95,23 @@ public final class SmartTradesCommands {
     private static RequiredArgumentBuilder<CommandSourceStack, Identifier> itemArgument() {
         return Commands.argument(ITEM_ARGUMENT, IdentifierArgument.id())
                 .suggests(
-                        (context, builder) ->
-                                SharedSuggestionProvider.suggestResource(
-                                        BuiltInRegistries.ITEM.keySet(), builder));
+                        SuggestionProviders.serverOnly(
+                                (server, context, builder) ->
+                                        SuggestionContext.suggestResource(
+                                                BuiltInRegistries.ITEM.keySet(), builder)));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, Identifier> enchantmentArgument() {
         return Commands.argument(ENCHANTMENT_ARGUMENT, IdentifierArgument.id())
                 .suggests(
-                        (context, builder) ->
-                                SharedSuggestionProvider.suggestResource(
-                                        context.getSource()
-                                                .registryAccess()
-                                                .lookupOrThrow(Registries.ENCHANTMENT)
-                                                .listElementIds()
-                                                .map(ResourceKey::identifier),
-                                        builder));
+                        SuggestionProviders.serverOnly(
+                                (server, context, builder) ->
+                                        SuggestionContext.suggestResource(
+                                                server.registryAccess()
+                                                        .lookupOrThrow(Registries.ENCHANTMENT)
+                                                        .listElementIds()
+                                                        .map(ResourceKey::identifier),
+                                                builder)));
     }
 
     private static int mutate(
@@ -130,7 +132,11 @@ public final class SmartTradesCommands {
         if (enchantment.isPresent()) {
             final ResourceKey<Enchantment> key =
                     ResourceKey.create(Registries.ENCHANTMENT, enchantment.get());
-            if (source.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key).isEmpty()) {
+            if (source.getServer()
+                    .registryAccess()
+                    .lookupOrThrow(Registries.ENCHANTMENT)
+                    .get(key)
+                    .isEmpty()) {
                 return SmartTrades.FEEDBACK.failure(
                         source,
                         Component.translatableWithFallback(
@@ -179,7 +185,7 @@ public final class SmartTradesCommands {
                 Component.translatableWithFallback(
                         "smarttrades.filter." + (change.changed() ? changedKey : unchangedKey),
                         change.changed() ? changedFallback : unchangedFallback,
-                        filter.description(source.registryAccess())));
+                        filter.description(source.getServer().registryAccess())));
     }
 
     private static int report(
@@ -213,7 +219,9 @@ public final class SmartTradesCommands {
                             Component.translatableWithFallback(
                                     "smarttrades.filter.defaults",
                                     "Books kept at their highest level:"))
-                    .names(TradeFilter.enchantmentNames(source.registryAccess(), defaults));
+                    .names(
+                            TradeFilter.enchantmentNames(
+                                    source.getServer().registryAccess(), defaults));
         }
         if (!filters.isEmpty()) {
             rows.heading(
@@ -225,7 +233,7 @@ public final class SmartTradesCommands {
                             "smarttrades.filter.empty", "Your keep list is empty."));
         }
         for (final TradeFilter filter : filters) {
-            rows.entry(filter.description(source.registryAccess()));
+            rows.entry(filter.description(source.getServer().registryAccess()));
         }
         SmartTrades.FEEDBACK.rows(source, rows);
         return filters.size() + defaults.size();

@@ -1,7 +1,6 @@
 package io.github.brainage04.smarttrades;
 
 import com.google.common.collect.ImmutableSet;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.brainage04.brainagelib.gametest.CommandAnswers;
 import io.github.brainage04.brainagelib.gametest.GameTestPlayer;
@@ -18,10 +17,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderOwner;
@@ -40,6 +42,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.RandomSource;
@@ -433,14 +436,7 @@ public final class SmartTradesGameTests {
             helper.assertTrue(
                     deniedWith(fixture, villager, "smarttrades.reroll.protected"),
                     "A default at its highest level must block a reroll");
-            final String link =
-                    fixture.messages().stream()
-                            .flatMap(message -> message.toFlatList().stream())
-                            .map(part -> part.getStyle().getClickEvent())
-                            .filter(ClickEvent.RunCommand.class::isInstance)
-                            .map(click -> ((ClickEvent.RunCommand) click).command())
-                            .findFirst()
-                            .orElse("");
+            final String link = firstRunCommand(fixture.messages());
             helper.assertValueEqual(
                     link,
                     "/smarttrades filter remove minecraft:enchanted_book minecraft:sharpness",
@@ -1344,13 +1340,7 @@ public final class SmartTradesGameTests {
                     twoBooks.stream().filter(line -> line.startsWith("[Keep ")).count() == 1L,
                     "Two new books must not give two links: " + twoBooks);
 
-            final String link =
-                    fixture.messages().getLast().toFlatList().stream()
-                            .map(part -> part.getStyle().getClickEvent())
-                            .filter(ClickEvent.RunCommand.class::isInstance)
-                            .map(click -> ((ClickEvent.RunCommand) click).command())
-                            .findFirst()
-                            .orElse("");
+            final String link = firstRunCommand(List.of(fixture.messages().getLast()));
             helper.assertTrue(
                     command(player, link.substring("/smarttrades ".length())) == 1,
                     "The link must put the book on the keep list: " + link);
@@ -1386,7 +1376,7 @@ public final class SmartTradesGameTests {
         final StringBuilder white = new StringBuilder();
         fixture.messages()
                 .get(1)
-                .visit(
+                .visitWithoutResult(
                         (style, text) -> {
                             if (TextColor.fromLegacyFormat(ChatFormatting.WHITE)
                                     .equals(style.getColor())) {
@@ -1404,6 +1394,22 @@ public final class SmartTradesGameTests {
                 "The new side must be white: " + white);
     }
 
+    private static String firstRunCommand(final List<Component> messages) {
+        final AtomicReference<String> found = new AtomicReference<>("");
+        for (final Component message : messages) {
+            message.visitWithoutResult(
+                    (style, text) -> {
+                        if (found.get().isEmpty()
+                                && style.getClickEvent() instanceof ClickEvent.RunCommand click) {
+                            found.set(click.command());
+                        }
+                        return Optional.empty();
+                    },
+                    Style.EMPTY);
+        }
+        return found.get();
+    }
+
     private static void assertPalette(final GameTestHelper helper, final GameTestPlayer fixture) {
         final List<TextColor> palette =
                 Arrays.asList(
@@ -1411,11 +1417,14 @@ public final class SmartTradesGameTests {
                         TextColor.fromLegacyFormat(ChatFormatting.WHITE),
                         TextColor.fromLegacyFormat(ChatFormatting.AQUA));
         for (final Component message : fixture.messages()) {
-            for (final Component part : message.toFlatList()) {
-                helper.assertTrue(
-                        part.getString().isBlank() || palette.contains(part.getStyle().getColor()),
-                        "A part in another color: " + part);
-            }
+            message.visitWithoutResult(
+                    (style, text) -> {
+                        helper.assertTrue(
+                                text.isBlank() || palette.contains(style.getColor()),
+                                "A part in another color: " + text + " (" + style.getColor() + ")");
+                        return Optional.empty();
+                    },
+                    Style.EMPTY);
         }
     }
 
@@ -1555,10 +1564,8 @@ public final class SmartTradesGameTests {
     public static void configCommandsChangeSaveAndReloadSettings(final GameTestHelper helper) {
         final boolean oldBooks = SmartTradesConfigManager.config().maxEnchantedBookTrades();
         final boolean oldItems = SmartTradesConfigManager.config().maxEnchantedItemTrades();
-        final CommandDispatcher<CommandSourceStack> dispatcher =
-                helper.getLevel().getServer().getCommands().getDispatcher();
-        final CommandSourceStack operator =
-                helper.getLevel().getServer().createCommandSourceStack();
+        final var server = helper.getLevel().getServer();
+        final CommandSourceStack operator = server.createCommandSourceStack();
         try (GameTestPlayer fixture = GameTestPlayer.mock(helper)) {
             final CommandSourceStack player = fixture.player().createCommandSourceStack();
             configCommand(helper, operator, "config max_enchanted_book_trades enable");
@@ -1623,15 +1630,25 @@ public final class SmartTradesGameTests {
                 config.setDefaultProtectedEnchantments(configured);
             }
 
+            server.getPlayerList()
+                    .op(
+                            fixture.player().nameAndId(),
+                            Optional.of(LevelBasedPermissionSet.GAMEMASTER),
+                            Optional.empty());
             final var suggestions =
-                    dispatcher
-                            .getCompletionSuggestions(
-                                    dispatcher.parse("smarttrades config ", operator))
+                    server
+                            .getCommands()
+                            .suggestionBox()
+                            .parse(
+                                    "smarttrades config ",
+                                    new ServerPlayerSuggestionContext(fixture.player()))
+                            .computeSuggestions()
                             .join()
                             .getList()
                             .stream()
                             .map(suggestion -> suggestion.getText())
                             .toList();
+            server.getPlayerList().deop(fixture.player().nameAndId());
             helper.assertTrue(
                     suggestions.containsAll(
                             List.of(
@@ -1642,7 +1659,8 @@ public final class SmartTradesGameTests {
                     "Tab completion must list the settings, reload and status: " + suggestions);
 
             try {
-                dispatcher.execute("smarttrades config max_enchanted_book_trades disable", player);
+                CommandAnswers.execute(
+                        player, "smarttrades config max_enchanted_book_trades disable");
                 helper.fail(Component.literal("A non-operator must not change settings"));
             } catch (CommandSyntaxException expected) {
                 helper.assertTrue(
@@ -1707,11 +1725,7 @@ public final class SmartTradesGameTests {
                         .createCommandSourceStack(helper.getLevel(), CommandSource.NULL);
         final boolean before = SmartTradesConfigManager.config().maxEnchantedBookTrades();
         try {
-            helper.getLevel()
-                    .getServer()
-                    .getCommands()
-                    .getDispatcher()
-                    .execute("smarttrades config max_enchanted_book_trades toggle", block);
+            CommandAnswers.execute(block, "smarttrades config max_enchanted_book_trades toggle");
             helper.fail(Component.literal("A command block must not change settings"));
         } catch (CommandSyntaxException expected) {
             helper.assertTrue(
@@ -1799,11 +1813,7 @@ public final class SmartTradesGameTests {
         fixture.clearMessages();
         try {
             helper.assertValueEqual(
-                    helper.getLevel()
-                            .getServer()
-                            .getCommands()
-                            .getDispatcher()
-                            .execute("smarttrades " + command, source),
+                    CommandAnswers.execute(source, "smarttrades " + command),
                     result,
                     "the result of /smarttrades " + command);
         } catch (CommandSyntaxException exception) {
@@ -1819,11 +1829,7 @@ public final class SmartTradesGameTests {
     private static void configCommand(
             final GameTestHelper helper, final CommandSourceStack source, final String command) {
         try {
-            helper.getLevel()
-                    .getServer()
-                    .getCommands()
-                    .getDispatcher()
-                    .execute("smarttrades " + command, source);
+            CommandAnswers.execute(source, "smarttrades " + command);
         } catch (CommandSyntaxException exception) {
             helper.fail(Component.literal("Command failed: " + command + ": " + exception));
         }
@@ -1831,13 +1837,9 @@ public final class SmartTradesGameTests {
 
     private static int command(final ServerPlayer player, final String command) {
         try {
-            return player.level()
-                    .getServer()
-                    .getCommands()
-                    .getDispatcher()
-                    .execute(
-                            "smarttrades " + command,
-                            player.createCommandSourceStack().withSuppressedOutput());
+            return CommandAnswers.execute(
+                    player.createCommandSourceStack().withSuppressedOutput(),
+                    "smarttrades " + command);
         } catch (CommandSyntaxException exception) {
             throw new AssertionError(
                     "Player command must be registered and executable: " + command, exception);
