@@ -1300,6 +1300,23 @@ public final class SmartTradesGameTests {
                     offer(bane, gem, 34, Items.BOOK, 1),
                     "Projectile Protection IV\n\u2192 Bane of Arthropods V Book for 21 \u2192 34 Emeralds");
 
+            final MerchantOffer discounted = offer(shelf, gem, 9);
+            discounted.setSpecialPriceDiff(-2);
+            assertChange(
+                    helper,
+                    fixture,
+                    discounted,
+                    offer(shelf, gem, 9),
+                    "Bookshelf for 9 Emeralds (unchanged)");
+            final MerchantOffer discountedChange = offer(shelf, gem, 9);
+            discountedChange.setSpecialPriceDiff(-2);
+            assertChange(
+                    helper,
+                    fixture,
+                    discountedChange,
+                    offer(shelf, gem, 10),
+                    "Bookshelf for 9 \u2192 10 Emeralds");
+
             final MerchantOffer shelfOffer = offer(shelf, gem, 9);
             final MerchantOffer baneOffer = offer(bane, gem, 34, Items.BOOK, 1);
             final MerchantOffer thornsOffer = offer(thorns, gem, 40, Items.BOOK, 1);

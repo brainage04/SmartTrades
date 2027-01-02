@@ -86,14 +86,16 @@ final class RerollAnswer {
     /** The parts of a line, which breaks between two of them first, and else within one. */
     private List<List<Component>> change(final MerchantOffer before, final MerchantOffer after) {
         final boolean sameItem = ItemStack.matches(before.getResult(), after.getResult());
+        // Rerolled offers are fresh and have no demand or special price yet, while offers from a
+        // screen that was opened carry that player's price changes. Compare the trades' own prices.
         final boolean samePrice =
-                ItemStack.matches(before.getCostA(), after.getCostA())
+                ItemStack.matches(before.getBaseCostA(), after.getBaseCostA())
                         && ItemStack.matches(extraCost(before), extraCost(after));
         if (sameItem && samePrice) {
             return List.of(this.trade(after, "", " (unchanged)", ChatFormatting.GRAY));
         }
         final boolean sameKindOfPrice =
-                ItemStack.isSameItemSameComponents(before.getCostA(), after.getCostA())
+                ItemStack.isSameItemSameComponents(before.getBaseCostA(), after.getBaseCostA())
                         && ItemStack.matches(extraCost(before), extraCost(after));
         if (!sameItem && !sameKindOfPrice) {
             final List<Component> now = this.trade(after, "", "", ChatFormatting.WHITE);
@@ -118,7 +120,7 @@ final class RerollAnswer {
         if (samePrice) {
             parts.add(List.of(price.append(now)));
         } else if (sameKindOfPrice) {
-            final Component old = Component.literal(before.getCostA().getCount() + " ");
+            final Component old = Component.literal(before.getBaseCostA().getCount() + " ");
             parts.add(
                     List.of(
                             price.append(in(ChatFormatting.GRAY, old))
@@ -143,7 +145,7 @@ final class RerollAnswer {
     }
 
     private static MutableComponent price(final MerchantOffer offer) {
-        final MutableComponent price = Component.empty().append(amount(offer.getCostA()));
+        final MutableComponent price = Component.empty().append(amount(offer.getBaseCostA()));
         final ItemStack extra = extraCost(offer);
         return extra.isEmpty() ? price : price.append(" + ").append(amount(extra));
     }
@@ -262,20 +264,25 @@ final class RerollAnswer {
      * The game starts a line that it wraps with a space (ComponentRenderUtils.java:18,33), so a
      * long one is broken here.
      */
-    private static Component inLines(final Component name, final List<List<Component>> parts) {
+    static Component inLines(final Component name, final List<List<Component>> parts) {
         final MutableComponent text = Component.empty();
-        int width = width(name.getString() + ":");
+        int width = width(name.getString() + ": ");
         for (int index = 0; index < parts.size(); index++) {
             final List<Component> part = parts.get(index);
             int needed = part.stream().mapToInt(RerollAnswer::widthWithSpace).sum();
             for (final Component piece : part) {
                 if (index > 0 || piece != part.getFirst()) {
                     final boolean fits = width + needed <= CHAT_WIDTH;
-                    text.append(fits ? " " : "\n");
-                    width = fits ? width : 0;
+                    if (fits) {
+                        text.append(" ");
+                        width += width(' ');
+                    } else {
+                        text.append("\n");
+                        width = 0;
+                    }
                 }
                 text.append(piece);
-                width += widthWithSpace(piece);
+                width += width(piece.getString());
                 // Within a part, only the next piece has to fit.
                 needed = widthWithSpace(part.getLast());
             }
@@ -284,7 +291,7 @@ final class RerollAnswer {
     }
 
     private static int widthWithSpace(final Component text) {
-        return width(" " + text.getString());
+        return width(' ') + width(text.getString());
     }
 
     /** At least the width that the client's font gives the text. */
